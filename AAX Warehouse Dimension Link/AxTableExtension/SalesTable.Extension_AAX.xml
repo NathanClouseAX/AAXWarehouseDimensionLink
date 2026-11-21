@@ -16,7 +16,7 @@
 				</AxTableMappingConnection>
 				<AxTableMappingConnection>
 					<MapField>InventSiteId</MapField>
-					<MapFieldTo>InventLocationId</MapFieldTo>
+					<MapFieldTo>InventSiteId</MapFieldTo>
 				</AxTableMappingConnection>
 			</Connections>
 		</AxTableMapping>

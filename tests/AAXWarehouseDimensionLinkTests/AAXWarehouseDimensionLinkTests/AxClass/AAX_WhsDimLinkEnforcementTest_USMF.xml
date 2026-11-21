@@ -1,0 +1,375 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEnforcementTest_USMF</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Tests what the model refuses in a company that has the warehouse dimension link configured: a
+/// locked link enforces the warehouse dimension on postings, an active link does not, and either
+/// protects the dimension it depends on.
+/// </summary>
+[SysTestCaseDataDependency('USMF')]
+public final class AAX_WhsDimLinkEnforcementTest_USMF extends AAX_WhsDimLinkEnforcementScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movement_LockedLinkMatchingDimension_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A posting whose dimension is that of its warehouse goes through under a locked link.
+    /// </summary>
+    [SysTestMethod]
+    public void movement_LockedLinkMatchingDimension_IsAccepted()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertTrue(this.movementAccepts(warehouseA, this.dimensionLinkedTo(warehouseA)), 'A posting with the dimension of its warehouse should be accepted.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movement_LockedLinkDimensionOfAnotherWarehouse_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A posting whose dimension is that of another warehouse is refused under a locked link.
+    /// </summary>
+    [SysTestMethod]
+    public void movement_LockedLinkDimensionOfAnotherWarehouse_IsRefused()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertFalse(this.movementAccepts(warehouseA, this.dimensionLinkedTo(warehouseB)), 'A posting with the dimension of another warehouse should be refused.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movement_LockedLinkNoDimension_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A posting with no value for the linked dimension is refused under a locked link, since a
+    /// missing value does not match the warehouse either.
+    /// </summary>
+    [SysTestMethod]
+    public void movement_LockedLinkNoDimension_IsRefused()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertFalse(this.movementAccepts(warehouseA, 0), 'A posting with no dimension at all should be refused.');
+        this.assertFalse(this.movementAccepts(warehouseA, this.otherDimension()), 'A posting with only other dimensions should be refused.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movement_ActiveLinkDimensionOfAnotherWarehouse_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// An active link defaults the dimension but leaves postings alone, whatever they carry.
+    /// </summary>
+    [SysTestMethod]
+    public void movement_ActiveLinkDimensionOfAnotherWarehouse_IsAccepted()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        this.assertTrue(this.movementAccepts(warehouseA, this.dimensionLinkedTo(warehouseB)), 'An active link should accept a posting with the dimension of another warehouse.');
+        this.assertTrue(this.movementAccepts(warehouseA, 0), 'An active link should accept a posting with no dimension.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>check_LockedLink_AcceptsOnlyTheDimensionOfTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The locked check itself tells the dimension of the warehouse from every other.
+    /// </summary>
+    [SysTestMethod]
+    public void check_LockedLink_AcceptsOnlyTheDimensionOfTheWarehouse()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertTrue(this.checkAccepts(warehouseA, this.dimensionLinkedTo(warehouseA)), 'The dimension of the warehouse should be accepted.');
+        this.assertFalse(this.checkAccepts(warehouseA, this.dimensionLinkedTo(warehouseB)), 'The dimension of another warehouse in the same site should be refused.');
+        this.assertFalse(this.checkAccepts(warehouseA, this.dimensionLinkedTo(warehouseOtherSite)), 'The dimension of a warehouse in another site should be refused.');
+        this.assertFalse(this.checkAccepts(warehouseA, 0), 'No dimension should be refused.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>routeJournal_LockedLink_AcceptsOnlyTheDimensionOfTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A route card journal line is checked against the warehouse of its production order under a
+    /// locked link.
+    /// </summary>
+    [SysTestMethod]
+    public void routeJournal_LockedLink_AcceptsOnlyTheDimensionOfTheWarehouse()
+    {
+        ProdTable prodTable = this.productionOrderWithWarehouse();
+
+        this.assertTrue(prodTable.RecId != 0, 'The company needs a production order with a warehouse.');
+
+        InventLocation orderWarehouse = InventLocation::find(prodTable.inventDim().InventLocationId);
+        InventLocation otherWarehouse = orderWarehouse.InventLocationId == warehouseA.InventLocationId ? warehouseB : warehouseA;
+
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertTrue(this.routeJournalAccepts(prodTable, this.dimensionLinkedTo(orderWarehouse)), 'A journal line with the dimension of the warehouse of the order should be accepted.');
+        this.assertFalse(this.routeJournalAccepts(prodTable, this.dimensionLinkedTo(otherWarehouse)), 'A journal line with the dimension of another warehouse should be refused.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>routeJournal_ActiveLink_AcceptsAnyDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// An active link leaves route card journal lines alone.
+    /// </summary>
+    [SysTestMethod]
+    public void routeJournal_ActiveLink_AcceptsAnyDimension()
+    {
+        ProdTable prodTable = this.productionOrderWithWarehouse();
+
+        this.assertTrue(prodTable.RecId != 0, 'The company needs a production order with a warehouse.');
+
+        InventLocation orderWarehouse = InventLocation::find(prodTable.inventDim().InventLocationId);
+        InventLocation otherWarehouse = orderWarehouse.InventLocationId == warehouseA.InventLocationId ? warehouseB : warehouseA;
+
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        this.assertTrue(this.routeJournalAccepts(prodTable, this.dimensionLinkedTo(otherWarehouse)), 'An active link should accept a journal line with the dimension of another warehouse.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hierarchy_LinkedDimension_CannotBeRemoved</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension the link depends on cannot be taken out of a dimension hierarchy while the link
+    /// is active or locked.
+    /// </summary>
+    [SysTestMethod]
+    public void hierarchy_LinkedDimension_CannotBeRemoved()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+        this.assertFalse(this.hierarchyLevelDeletionAllowed(linkAttribute), 'An active link should protect its dimension.');
+
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+        this.assertFalse(this.hierarchyLevelDeletionAllowed(linkAttribute), 'A locked link should protect its dimension.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hierarchy_UnrelatedDimension_CanBeRemoved</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The protection covers the linked dimension only.
+    /// </summary>
+    [SysTestMethod]
+    public void hierarchy_UnrelatedDimension_CanBeRemoved()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertTrue(this.hierarchyLevelDeletionAllowed(this.unrelatedDimensionAttribute()), 'A dimension the link does not use should stay removable.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteDimension_WarehouseDimension_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension linked to the warehouse cannot also be chosen as the dimension linked to the
+    /// site.
+    /// </summary>
+    [SysTestMethod]
+    public void siteDimension_WarehouseDimension_IsRefused()
+    {
+        this.assertFalse(this.siteDimensionAccepted(linkAttribute), 'The warehouse dimension should be refused as the site dimension.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteDimension_OwnDimension_IsNotACollision</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The site dimension the company already has is no collision, so the check stays quiet.
+    /// </summary>
+    [SysTestMethod]
+    public void siteDimension_OwnDimension_IsNotACollision()
+    {
+        this.assertTrue(this.siteDimensionAccepted(InventParameters::find().SiteDimensionAttribute), 'The site dimension the company has should not be reported as a collision.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseDimension_DimensionOfTheSiteLink_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension the site link uses cannot be chosen for the warehouse link as well.
+    /// </summary>
+    [SysTestMethod]
+    public void warehouseDimension_DimensionOfTheSiteLink_IsRefused()
+    {
+        this.runWarehouseDimensionOfTheSiteIsRefused();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseDimension_NoCollision_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Another dimension, a blank, and any dimension while the site link has none are all accepted.
+    /// </summary>
+    [SysTestMethod]
+    public void warehouseDimension_NoCollision_IsAccepted()
+    {
+        this.runWarehouseDimensionWithoutCollisionIsAccepted();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_ActiveLink_CanBeLockedOrDeactivatedOnly</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// From active, the link can go to locked or to inactive and nowhere else.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_ActiveLink_CanBeLockedOrDeactivatedOnly()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        boolean lock       = AAX_InventLocationDimension_LockLink::construct().validate();
+        boolean deactivate = AAX_InventLocationDimension_DeactivateLink::construct().validate();
+        boolean unlock     = AAX_InventLocationDimension_UnlockLink::construct().validate();
+        boolean activate   = AAX_InventLocationDimension_ActivateLink::construct().validate();
+
+        infolog.clear();
+
+        this.assertTrue(lock, 'An active link should be lockable.');
+        this.assertTrue(deactivate, 'An active link should be deactivatable.');
+        this.assertFalse(unlock, 'An active link should not be unlockable.');
+        this.assertFalse(activate, 'An active link should not be activatable again.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_LockedLink_CanBeUnlockedOnly</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// From locked, the link can only be unlocked.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_LockedLink_CanBeUnlockedOnly()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        boolean lock       = AAX_InventLocationDimension_LockLink::construct().validate();
+        boolean deactivate = AAX_InventLocationDimension_DeactivateLink::construct().validate();
+        boolean unlock     = AAX_InventLocationDimension_UnlockLink::construct().validate();
+        boolean activate   = AAX_InventLocationDimension_ActivateLink::construct().validate();
+
+        infolog.clear();
+
+        this.assertTrue(unlock, 'A locked link should be unlockable.');
+        this.assertFalse(lock, 'A locked link should not be lockable again.');
+        this.assertFalse(deactivate, 'A locked link should not be deactivatable without unlocking it.');
+        this.assertFalse(activate, 'A locked link should not be activatable.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_LockAndUnlock_MoveTheLinkBetweenStates</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Locking and unlocking take the link from active to locked and back.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_LockAndUnlock_MoveTheLinkBetweenStates()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        AAX_InventLocationDimension_LockLink::construct().run();
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Locked, 'Locking an active link should lock it.');
+
+        AAX_InventLocationDimension_UnlockLink::construct().run();
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Active, 'Unlocking a locked link should make it active.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_DeactivateAndActivate_MoveTheLinkBetweenStates</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Deactivating switches every override off, and activating switches them on again once every
+    /// warehouse carries a value for the linked dimension.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_DeactivateAndActivate_MoveTheLinkBetweenStates()
+    {
+        SalesTable salesTable;
+
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        AAX_InventLocationDimension_DeactivateLink::construct().run();
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Inactive, 'Deactivating an active link should make it inactive.');
+        this.assertFalse(InventLocation::AAX_useLocationLink(salesTable), 'A deactivated link should no longer apply to a sales order.');
+
+        AAX_InventLocationDimension_ActivateLink::construct().run();
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Active, strFmt('Activating should make the link active again: %1', this.infologSince(0)));
+        this.assertTrue(InventLocation::AAX_useLocationLink(salesTable), 'A reactivated link should apply to a sales order again.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_LockedLink_DeactivateIsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Running a step the state does not allow changes nothing.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_LockedLink_DeactivateIsRefused()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        AAX_InventLocationDimension_DeactivateLink::construct().run();
+        AAX_InventLocationDimension_LockLink::construct().run();
+
+        infolog.clear();
+
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Locked, 'A locked link should stay locked when a deactivation is attempted.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

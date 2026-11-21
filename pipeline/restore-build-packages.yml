@@ -1,0 +1,38 @@
+# Steps template: restores the X++ build packages listed in packages.config from the Azure Artifacts
+# feed in nuget.config, reusing a cached copy while packages.config is unchanged. The build needs
+# them to compile, and the X++ test step needs them to find the tests in the compiled packages.
+
+steps:
+  - task: Cache@2
+    displayName: Cache build packages
+    inputs:
+      key: 'nuget | "$(Agent.OS)" | $(NugetConfigsPath)\packages.config'
+      path: $(NugetsPath)
+      cacheHitVar: NUGET_CACHE_RESTORED
+
+  - task: NuGetAuthenticate@1
+    displayName: Authenticate to Azure Artifacts
+
+  # Fails fast with the identity and permission to fix when the build identity can't read the feed
+  - task: PowerShell@2
+    displayName: Check feed access
+    condition: ne(variables.NUGET_CACHE_RESTORED, 'true')
+    inputs:
+      filePath: $(NugetConfigsPath)\Test-FeedAccess.ps1
+      arguments: -NugetConfigPath "$(NugetConfigsPath)\nuget.config"
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+
+  - task: NuGetCommand@2
+    displayName: Install build packages
+    condition: ne(variables.NUGET_CACHE_RESTORED, 'true')
+    retryCountOnTaskFailure: 2
+    inputs:
+      command: custom
+      arguments: >-
+        install -NonInteractive
+        "$(NugetConfigsPath)\packages.config"
+        -ConfigFile "$(NugetConfigsPath)\nuget.config"
+        -Verbosity Detailed
+        -ExcludeVersion
+        -OutputDirectory "$(NugetsPath)"

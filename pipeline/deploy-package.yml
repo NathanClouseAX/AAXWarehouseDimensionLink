@@ -1,0 +1,157 @@
+# Steps template: deploys a unified package to a finance and operations environment managed in the
+# Power Platform admin center. It checks the service connection, waits until the environment is
+# ready, deploys the package and waits for the deployment to finish, then reads the environment's
+# state and fails the job if the deployment left it in a failed state.
+#
+# The steps are those of pipeline/deploy-uat.yml in the AAXWarehouseTools repository, made into a
+# template so that the developer environment and the sandbox are deployed the same way. The
+# readiness and outcome checks read the environment's state with the service principal in the
+# PowerPlatform-Auth variable group, which the pipeline that uses this template must include.
+
+parameters:
+  # Shown in the step names
+  - name: label
+    type: string
+  # The Power Platform service connection of the environment
+  - name: serviceConnection
+    type: string
+  # The environment's Dataverse address, for example https://contoso-uat.crm.dynamics.com
+  - name: environmentUrl
+    type: string
+  # TemplatePackage.dll of the unified package to deploy
+  - name: packageFile
+    type: string
+  # How long to wait for the environment to be ready, and then for the deployment to finish
+  - name: readinessTimeoutMinutes
+    type: number
+    default: 30
+  - name: maxDeployWaitMinutes
+    type: number
+    default: 180
+
+steps:
+  - task: PowerPlatformToolInstaller@2
+    displayName: Install Power Platform tools
+
+  - task: PowerPlatformWhoAmi@2
+    displayName: Validate service connection - ${{ parameters.label }}
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: ${{ parameters.serviceConnection }}
+
+  - pwsh: |
+      $ErrorActionPreference = "Stop"
+      $timeoutMin = ${{ parameters.readinessTimeoutMinutes }}
+      $pollSec    = 30
+      $deadline   = (Get-Date).AddMinutes($timeoutMin)
+
+      $envUrl = "${{ parameters.environmentUrl }}".TrimEnd('/')
+      $orgKey = ([uri]$envUrl).Host -replace '\..*$'
+      Write-Host "Checking readiness for environment: $envUrl (host key: $orgKey)"
+
+      # Authenticate with the PowerApps administration module
+      Install-Module -Name Microsoft.PowerApps.Administration.PowerShell -Force -Scope CurrentUser -AllowClobber
+      Add-PowerAppsAccount -Endpoint prod -TenantID $env:PP_TENANT_ID -ApplicationId $env:PP_APPLICATION_ID -ClientSecret $env:PP_CLIENT_SECRET
+
+      # Find the environment by its URL
+      Write-Host "Resolving PPAC environment GUID..."
+      $allEnvs = Get-AdminPowerAppEnvironment
+      $target = $allEnvs | Where-Object {
+        $_.Internal.properties.linkedEnvironmentMetadata.instanceUrl -like "*$orgKey*"
+      } | Select-Object -First 1
+
+      if (-not $target) {
+        Write-Host "##[error]Environment not found in PPAC for host key '$orgKey'. Verify the environment URL in azure-pipelines.yml."
+        exit 1
+      }
+
+      $envId = $target.EnvironmentName
+      Write-Host "Resolved PPAC environment: $envId"
+
+      # Poll until the environment is ready
+      $readyStates = @('Ready', 'Enabled', 'Succeeded')
+      while ((Get-Date) -lt $deadline) {
+        $env = Get-AdminPowerAppEnvironment -EnvironmentName $envId
+        $state = $env.Internal.properties.states.runtime.id ?? $env.Internal.properties.provisioningState ?? "Unknown"
+        Write-Host "Environment state: $state ($(Get-Date -Format 'HH:mm:ss'))"
+
+        if ($state -in $readyStates) {
+          Write-Host "Environment is ready for deployment."
+          exit 0
+        }
+
+        Write-Host "Waiting ${pollSec}s for environment to leave '$state' state..."
+        Start-Sleep -Seconds $pollSec
+      }
+
+      Write-Host "##[error]Environment still not ready after ${timeoutMin} minutes (last state: $state). Cannot deploy."
+      exit 1
+    displayName: Wait for environment readiness - ${{ parameters.label }}
+    env:
+      PP_TENANT_ID: $(PP_TENANT_ID)
+      PP_APPLICATION_ID: $(PP_APPLICATION_ID)
+      PP_CLIENT_SECRET: $(PP_CLIENT_SECRET)
+
+  - task: PowerPlatformDeployPackage@2
+    displayName: Deploy package to PPAC - ${{ parameters.label }}
+    inputs:
+      authenticationType: PowerPlatformSPN
+      PowerPlatformSPN: ${{ parameters.serviceConnection }}
+      PackageFile: ${{ parameters.packageFile }}
+      MaxAsyncWaitTime: ${{ parameters.maxDeployWaitMinutes }}
+
+  # A failed state fails the job. A state that can't be read is a warning, not a failure: the
+  # deployment step above has already reported its own result.
+  - pwsh: |
+      $ErrorActionPreference = "Stop"
+
+      $envUrl = "${{ parameters.environmentUrl }}".TrimEnd('/')
+      $orgKey = ([uri]$envUrl).Host -replace '\..*$'
+      Write-Host "Verifying deployment for environment: $envUrl (host key: $orgKey)"
+
+      try {
+        # Authenticate with the PowerApps administration module
+        Install-Module -Name Microsoft.PowerApps.Administration.PowerShell -Force -Scope CurrentUser -AllowClobber
+        Add-PowerAppsAccount -Endpoint prod -TenantID $env:PP_TENANT_ID -ApplicationId $env:PP_APPLICATION_ID -ClientSecret $env:PP_CLIENT_SECRET
+
+        # Find the environment by its URL
+        $allEnvs = Get-AdminPowerAppEnvironment
+        $target = $allEnvs | Where-Object {
+          $_.Internal.properties.linkedEnvironmentMetadata.instanceUrl -like "*$orgKey*"
+        } | Select-Object -First 1
+
+        if (-not $target) {
+          Write-Host "##vso[task.logissue type=warning]PPAC environment not found for host key '$orgKey'. Verify the deployment in the Power Platform admin center."
+          exit 0
+        }
+
+        $envId = $target.EnvironmentName
+        Write-Host "Resolved PPAC environment GUID: $envId"
+
+        # Read the environment's state
+        $env = Get-AdminPowerAppEnvironment -EnvironmentName $envId
+        $state = $env.Internal.properties.provisioningState ?? "Unknown"
+        $runtimeState = $env.Internal.properties.states.runtime.id ?? "Unknown"
+        Write-Host "EnvironmentId=$envId | ProvisioningState=$state | RuntimeState=$runtimeState"
+
+        # Evaluate the outcome
+        $successStates = @('Succeeded', 'Completed', 'Ready', 'Enabled')
+        $failStates    = @('Failed', 'Error')
+
+        if ($runtimeState -in $failStates -or $state -in $failStates) {
+          Write-Host "##vso[task.logissue type=error]Deployment outcome for ${{ parameters.label }} is '$state / $runtimeState'. Review in the Power Platform admin center."
+          exit 1
+        }
+
+        if ($runtimeState -notin $successStates -and $state -notin $successStates) {
+          Write-Host "##vso[task.logissue type=warning]Environment state is '$state / $runtimeState'; it may still be processing."
+        }
+
+      } catch {
+        Write-Host "##vso[task.logissue type=warning]PPAC status check failed: $($_.Exception.Message). Verify the deployment in the Power Platform admin center."
+      }
+    displayName: Check the deployment outcome in PPAC - ${{ parameters.label }}
+    env:
+      PP_TENANT_ID: $(PP_TENANT_ID)
+      PP_APPLICATION_ID: $(PP_APPLICATION_ID)
+      PP_CLIENT_SECRET: $(PP_CLIENT_SECRET)

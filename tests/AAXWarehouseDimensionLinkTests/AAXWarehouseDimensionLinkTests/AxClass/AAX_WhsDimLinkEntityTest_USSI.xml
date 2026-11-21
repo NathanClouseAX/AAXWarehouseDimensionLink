@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEntityTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Negative tests for documents created through data entities, in a company that does not have the
+/// warehouse dimension link configured: a document gets the same dimensions with and without a warehouse.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkEntityTest_USSI extends AAX_WhsDimLinkEntityScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_PurchaseOrderWithWarehouse_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase order gets the same dimensions imported with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_PurchaseOrderWithWarehouse_DimensionsIgnoreTheWarehouse()
+    {
+        this.runImportedPurchaseOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_PurchaseLineWithWarehouse_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line gets the same dimensions imported with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_PurchaseLineWithWarehouse_DimensionsIgnoreTheWarehouse()
+    {
+        this.runImportedPurchaseLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_SalesOrderWithWarehouse_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales order gets the same dimensions imported with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_SalesOrderWithWarehouse_DimensionsIgnoreTheWarehouse()
+    {
+        this.runImportedSalesOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_SalesLineWithWarehouse_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line gets the same dimensions imported with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_SalesLineWithWarehouse_DimensionsIgnoreTheWarehouse()
+    {
+        this.runImportedSalesLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_QuotationLineWithWarehouse_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A quotation line gets the same dimensions imported with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_QuotationLineWithWarehouse_DimensionsIgnoreTheWarehouse()
+    {
+        this.runImportedQuotationLine();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

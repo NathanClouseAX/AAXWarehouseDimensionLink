@@ -3,6 +3,14 @@
 	<Name>AAX_MCRInventTransferTable_Staging_Table_Extension</Name>
 	<SourceCode>
 		<Declaration><![CDATA[
+/// <summary>
+/// Keeps the warehouses of a staged transfer order in step with their sites.
+/// </summary>
+/// <remarks>
+/// The table has two site and warehouse pairs, one to ship from and one to ship to. A table can be
+/// bound to a table map once, so a map can only ever see one of the pairs; the two are therefore
+/// handled here directly, each against its own site.
+/// </remarks>
 [ExtensionOf(tableStr(MCRInventTransferTable_Staging))]
 public final class AAX_MCRInventTransferTable_Staging_Table_Extension
 {
@@ -10,8 +18,28 @@ public final class AAX_MCRInventTransferTable_Staging_Table_Extension
 ]]></Declaration>
 		<Methods>
 			<Method>
+				<Name>AAX_warehouseBelongsToSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether a warehouse belongs to a site.
+    /// </summary>
+    /// <param name = "_inventLocationId">The warehouse.</param>
+    /// <param name = "_inventSiteId">The site.</param>
+    /// <returns>true when the warehouse is of the site; otherwise, false.</returns>
+    private boolean AAX_warehouseBelongsToSite(InventLocationId _inventLocationId, InventSiteId _inventSiteId)
+    {
+        return InventLocation::find(_inventLocationId).InventSiteId == _inventSiteId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
 				<Name>modifiedField</Name>
 				<Source><![CDATA[
+    /// <summary>
+    /// Clears a warehouse when its site is changed to one it does not belong to.
+    /// </summary>
+    /// <param name = "_fieldId">The field that was modified.</param>
     public void modifiedField(FieldId _fieldId)
     {
         next modifiedField(_fieldId);
@@ -21,16 +49,19 @@ public final class AAX_MCRInventTransferTable_Staging_Table_Extension
             switch (_fieldId)
             {
                 case fieldNum(MCRInventTransferTable_Staging, InventSiteIdFrom):
-                    this.AAX_InventStorageDimMap::modifiedField(fieldNum(AAX_InventStorageDimMap, InventSiteId));
+                    if (this.InventLocationIdFrom
+                        && !this.AAX_warehouseBelongsToSite(this.InventLocationIdFrom, this.InventSiteIdFrom))
+                    {
+                        this.InventLocationIdFrom = '';
+                    }
                     break;
-                case fieldNum(MCRInventTransferTable_Staging, InventLocationIdFrom):
-                    this.AAX_InventStorageDimMap::modifiedField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
-                    break;
+
                 case fieldNum(MCRInventTransferTable_Staging, InventSiteIdTo):
-                    this.AAX_InventStorageDimMap::modifiedField(fieldNum(AAX_InventStorageDimMap, InventSiteId));
-                    break;
-                case fieldNum(MCRInventTransferTable_Staging, InventLocationIdTo):
-                    this.AAX_InventStorageDimMap::modifiedField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
+                    if (this.InventLocationIdTo
+                        && !this.AAX_warehouseBelongsToSite(this.InventLocationIdTo, this.InventSiteIdTo))
+                    {
+                        this.InventLocationIdTo = '';
+                    }
                     break;
             }
         }
@@ -41,22 +72,40 @@ public final class AAX_MCRInventTransferTable_Staging_Table_Extension
 			<Method>
 				<Name>validateField</Name>
 				<Source><![CDATA[
+    /// <summary>
+    /// Refuses a warehouse that does not belong to the site it is paired with.
+    /// </summary>
+    /// <param name = "_fieldIdToCheck">The field to validate.</param>
+    /// <returns>true if the field is valid; otherwise, false.</returns>
     public boolean validateField(FieldId _fieldIdToCheck)
     {
         boolean ret;
+
         ret = next validateField(_fieldIdToCheck);
 
         switch (_fieldIdToCheck)
         {
-            // From
             case fieldNum(MCRInventTransferTable_Staging, InventLocationIdFrom):
-                ret = ret && this.AAX_InventStorageDimMap::validateField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
+                if (ret
+                    && this.InventSiteIdFrom
+                    && this.InventLocationIdFrom
+                    && !this.AAX_warehouseBelongsToSite(this.InventLocationIdFrom, this.InventSiteIdFrom))
+                {
+                    ret = checkFailed(strFmt("@SYS104861", this.InventLocationIdFrom, this.InventSiteIdFrom));
+                }
                 break;
-            // To
+
             case fieldNum(MCRInventTransferTable_Staging, InventLocationIdTo):
-                ret = ret && this.AAX_InventStorageDimMap::validateField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
+                if (ret
+                    && this.InventSiteIdTo
+                    && this.InventLocationIdTo
+                    && !this.AAX_warehouseBelongsToSite(this.InventLocationIdTo, this.InventSiteIdTo))
+                {
+                    ret = checkFailed(strFmt("@SYS104861", this.InventLocationIdTo, this.InventSiteIdTo));
+                }
                 break;
         }
+
         return ret;
     }
 

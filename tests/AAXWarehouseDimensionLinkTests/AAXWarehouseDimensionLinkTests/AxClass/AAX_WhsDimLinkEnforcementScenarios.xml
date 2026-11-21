@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEnforcementScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The building blocks for testing where the model refuses something rather than overriding it: a
+/// posting whose dimension does not match its warehouse, the removal of the linked dimension from a
+/// hierarchy, a site dimension that collides with the warehouse dimension, and the steps that take
+/// the link from one state to the next.
+/// </summary>
+/// <remarks>
+/// Enforcement has three answers, not two: a locked link refuses, an active link allows, and a
+/// company without the link never gets in the way. So these are questions the test classes ask
+/// under the state they set, instead of scenarios with one outcome per company.
+/// </remarks>
+public abstract class AAX_WhsDimLinkEnforcementScenarios extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>movementAccepts</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks the inventory movement of a purchase line whether its dimensions fit a warehouse.
+    /// </summary>
+    /// <param name = "_warehouse">The warehouse the movement posts to.</param>
+    /// <param name = "_dimension">The financial dimensions of the line.</param>
+    /// <returns>true when <c>InventMovement.checkInventSiteDimension</c> accepts the posting; otherwise, false.</returns>
+    /// <remarks>
+    /// Every inventory posting asks this question, whatever the document, which is why the model
+    /// wraps it on the base class of the movements.
+    /// </remarks>
+    protected boolean movementAccepts(InventLocation _warehouse, DimensionDefault _dimension)
+    {
+        PurchLine purchLine;
+
+        purchLine.ItemId           = this.anyItem().ItemId;
+        purchLine.PurchaseType     = PurchaseType::Purch;
+        purchLine.DefaultDimension = _dimension;
+
+        InventMovement movement = InventMovement::construct(purchLine);
+
+        boolean accepted = movement.checkInventSiteDimension(this.inventDimFor(_warehouse.InventSiteId, _warehouse.InventLocationId));
+
+        // A refusal leaves its message in the Infolog, which is expected here.
+        infolog.clear();
+
+        return accepted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>checkAccepts</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks the check of the current link state whether a dimension fits a warehouse.
+    /// </summary>
+    /// <param name = "_warehouse">The warehouse.</param>
+    /// <param name = "_dimension">The financial dimensions to check.</param>
+    /// <returns>true when the dimensions are accepted; otherwise, false.</returns>
+    protected boolean checkAccepts(InventLocation _warehouse, DimensionDefault _dimension)
+    {
+        boolean accepted = AAX_InventLocationDimensionCheck::newStandard().checkDimensions(
+            this.inventDimFor(_warehouse.InventSiteId, _warehouse.InventLocationId),
+            _dimension);
+
+        infolog.clear();
+
+        return accepted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>productionOrderWithWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a production order of the company whose warehouse carries a linked value.
+    /// </summary>
+    /// <returns>The production order, or an empty buffer when the company has none.</returns>
+    protected ProdTable productionOrderWithWarehouse()
+    {
+        ProdTable prodTable;
+        InventDim inventDim;
+
+        while select prodTable
+            order by prodTable.ProdId
+            join InventLocationId from inventDim
+                where inventDim.inventDimId      == prodTable.InventDimId
+                   && inventDim.InventLocationId != ''
+        {
+            if (InventLocation::find(inventDim.InventLocationId).AAX_dimensionAttributeValue())
+            {
+                return prodTable;
+            }
+        }
+
+        prodTable.clear();
+
+        return prodTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>routeJournalAccepts</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks a route card journal line of a production order whether its dimensions fit the warehouse
+    /// of the order.
+    /// </summary>
+    /// <param name = "_prodTable">The production order.</param>
+    /// <param name = "_dimension">The financial dimensions of the journal line.</param>
+    /// <returns>true when <c>ProdJournalRoute.checkInventSiteDimension</c> accepts the line; otherwise, false.</returns>
+    protected boolean routeJournalAccepts(ProdTable _prodTable, DimensionDefault _dimension)
+    {
+        ProdJournalRoute prodJournalRoute;
+
+        prodJournalRoute.ProdId           = _prodTable.ProdId;
+        prodJournalRoute.DefaultDimension = _dimension;
+
+        boolean accepted = prodJournalRoute.checkInventSiteDimension();
+
+        infolog.clear();
+
+        return accepted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hierarchyLevelDeletionAllowed</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks whether a dimension may be removed from a dimension hierarchy.
+    /// </summary>
+    /// <param name = "_dimensionAttribute">The dimension attribute of the hierarchy level.</param>
+    /// <returns>true when the removal is allowed; otherwise, false.</returns>
+    protected boolean hierarchyLevelDeletionAllowed(RefRecId _dimensionAttribute)
+    {
+        DimensionHierarchyLevel dimensionHierarchyLevel;
+
+        dimensionHierarchyLevel.DimensionAttribute = _dimensionAttribute;
+
+        boolean allowed = DimensionHierarchyLevelHelper::allowDimensionHierarchyLevelDeletion(dimensionHierarchyLevel);
+
+        infolog.clear();
+
+        return allowed;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>unrelatedDimensionAttribute</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a financial dimension that is neither the warehouse linked nor the site linked one.
+    /// </summary>
+    /// <returns>The dimension attribute.</returns>
+    protected RefRecId unrelatedDimensionAttribute()
+    {
+        InventParameters   parameters = InventParameters::find();
+        DimensionAttribute dimensionAttribute;
+
+        select firstonly RecId from dimensionAttribute
+            order by dimensionAttribute.Name
+            where dimensionAttribute.Type  == DimensionAttributeType::ExistingList
+               && dimensionAttribute.RecId != parameters.AAX_LocationDimensionAttribute
+               && dimensionAttribute.RecId != parameters.SiteDimensionAttribute;
+
+        this.assertTrue(dimensionAttribute.RecId != 0, 'The environment needs a financial dimension other than the linked ones.');
+
+        return dimensionAttribute.RecId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteDimensionAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks whether the inventory parameters accept a dimension as the site linked dimension.
+    /// </summary>
+    /// <param name = "_dimensionAttribute">The dimension attribute to offer; zero for blank.</param>
+    /// <returns>true when the field validates; otherwise, false.</returns>
+    /// <remarks>
+    /// The record is validated as if nothing had been changed on it, so the standard rule about
+    /// editing the site dimension of an active site link stays out of the way and only the collision
+    /// check of the model is asked.
+    /// </remarks>
+    protected boolean siteDimensionAccepted(RefRecId _dimensionAttribute)
+    {
+        InventParameters parameters = InventParameters::find();
+
+        parameters.SiteDimensionAttribute = _dimensionAttribute;
+
+        boolean accepted = parameters.validateField(fieldNum(InventParameters, SiteDimensionAttribute));
+
+        infolog.clear();
+
+        return accepted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseDimensionAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asks whether the inventory parameters accept a dimension as the warehouse linked dimension,
+    /// on a record with a given site linked dimension.
+    /// </summary>
+    /// <param name = "_warehouseDimensionAttribute">The dimension attribute to offer; zero for blank.</param>
+    /// <param name = "_siteDimensionAttribute">The site linked dimension of the record; zero for none.</param>
+    /// <returns>true when the field validates; otherwise, false.</returns>
+    /// <remarks>
+    /// Nothing is saved: the rule is asked of a copy of the parameters, so it can be put to a company
+    /// whatever its own site and warehouse dimensions are.
+    /// </remarks>
+    protected boolean warehouseDimensionAccepted(RefRecId _warehouseDimensionAttribute, RefRecId _siteDimensionAttribute)
+    {
+        InventParameters parameters = InventParameters::find();
+
+        parameters.SiteDimensionAttribute         = _siteDimensionAttribute;
+        parameters.AAX_LocationDimensionAttribute = _warehouseDimensionAttribute;
+
+        boolean accepted = parameters.validateField(fieldNum(InventParameters, AAX_LocationDimensionAttribute));
+
+        infolog.clear();
+
+        return accepted;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>secondUnrelatedDimensionAttribute</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a second financial dimension that is neither linked nor the one already picked.
+    /// </summary>
+    /// <param name = "_first">The dimension attribute already picked.</param>
+    /// <returns>The dimension attribute.</returns>
+    protected RefRecId secondUnrelatedDimensionAttribute(RefRecId _first)
+    {
+        InventParameters   parameters = InventParameters::find();
+        DimensionAttribute dimensionAttribute;
+
+        select firstonly RecId from dimensionAttribute
+            order by dimensionAttribute.Name
+            where dimensionAttribute.Type  == DimensionAttributeType::ExistingList
+               && dimensionAttribute.RecId != _first
+               && dimensionAttribute.RecId != parameters.AAX_LocationDimensionAttribute
+               && dimensionAttribute.RecId != parameters.SiteDimensionAttribute;
+
+        this.assertTrue(dimensionAttribute.RecId != 0, 'The environment needs two financial dimensions other than the linked ones.');
+
+        return dimensionAttribute.RecId;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runWarehouseDimensionOfTheSiteIsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension the site link uses is refused as the warehouse dimension. The rule guards the
+    /// setup itself, so it holds whether or not the warehouse link is configured yet.
+    /// </summary>
+    protected void runWarehouseDimensionOfTheSiteIsRefused()
+    {
+        RefRecId siteDimension = this.unrelatedDimensionAttribute();
+
+        this.assertFalse(
+            this.warehouseDimensionAccepted(siteDimension, siteDimension),
+            'The dimension of the site link should be refused as the warehouse dimension.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runWarehouseDimensionWithoutCollisionIsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Only a collision is refused: another dimension, a blank, and any dimension while no site
+    /// dimension is chosen are all accepted.
+    /// </summary>
+    protected void runWarehouseDimensionWithoutCollisionIsAccepted()
+    {
+        RefRecId siteDimension  = this.unrelatedDimensionAttribute();
+        RefRecId otherDimension = this.secondUnrelatedDimensionAttribute(siteDimension);
+
+        this.assertTrue(this.warehouseDimensionAccepted(otherDimension, siteDimension), 'A dimension other than the one of the site link should be accepted as the warehouse dimension.');
+        this.assertTrue(this.warehouseDimensionAccepted(otherDimension, 0), 'With no site dimension chosen there is nothing for a warehouse dimension to collide with.');
+        this.assertTrue(this.warehouseDimensionAccepted(0, siteDimension), 'A blank warehouse dimension is not a collision.');
+        this.assertTrue(this.warehouseDimensionAccepted(0, 0), 'Two blanks are equal, but neither names a dimension, so they are not a collision.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkState</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Reads the state of the link of the company.
+    /// </summary>
+    /// <returns>The state.</returns>
+    protected InventMultiSiteDimensionLink linkState()
+    {
+        return InventParameters::find().AAX_InventLocationDimensionLink;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

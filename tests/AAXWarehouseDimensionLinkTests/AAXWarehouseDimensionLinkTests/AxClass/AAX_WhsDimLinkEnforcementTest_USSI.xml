@@ -1,0 +1,221 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEnforcementTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Tests that the model refuses nothing in a company that does not have the warehouse dimension link
+/// configured: postings, hierarchies and parameters behave as the standard application has them.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkEnforcementTest_USSI extends AAX_WhsDimLinkEnforcementScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movement_AnyDimension_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// No posting is refused over its dimensions.
+    /// </summary>
+    [SysTestMethod]
+    public void movement_AnyDimension_IsAccepted()
+    {
+        this.assertTrue(this.movementAccepts(warehouseA, 0), 'A posting with no dimension should be accepted.');
+        this.assertTrue(this.movementAccepts(warehouseA, this.otherDimension()), 'A posting with any dimension should be accepted.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>check_AnyDimension_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The check that is handed out accepts everything.
+    /// </summary>
+    [SysTestMethod]
+    public void check_AnyDimension_IsAccepted()
+    {
+        this.assertTrue(this.checkAccepts(warehouseA, 0), 'No dimension should be accepted.');
+        this.assertTrue(this.checkAccepts(warehouseA, this.otherDimension()), 'Any dimension should be accepted.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>routeJournal_AnyDimension_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// No route card journal line is refused over its dimensions, with or without a production order
+    /// behind it.
+    /// </summary>
+    [SysTestMethod]
+    public void routeJournal_AnyDimension_IsAccepted()
+    {
+        ProdTable prodTable;
+
+        select firstonly prodTable
+            order by prodTable.ProdId;
+
+        this.assertTrue(this.routeJournalAccepts(prodTable, 0), 'A journal line with no dimension should be accepted.');
+        this.assertTrue(this.routeJournalAccepts(prodTable, this.otherDimension()), 'A journal line with any dimension should be accepted.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>hierarchy_AnyDimension_CanBeRemoved</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The model protects no dimension from being removed from a hierarchy.
+    /// </summary>
+    [SysTestMethod]
+    public void hierarchy_AnyDimension_CanBeRemoved()
+    {
+        this.assertTrue(this.hierarchyLevelDeletionAllowed(this.unrelatedDimensionAttribute()), 'A dimension should stay removable when the link is not configured.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteDimension_AnyDimension_IsNotACollision</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// With no warehouse dimension chosen there is nothing for a site dimension to collide with.
+    /// </summary>
+    [SysTestMethod]
+    public void siteDimension_AnyDimension_IsNotACollision()
+    {
+        InventParameters parameters = InventParameters::find();
+
+        this.assertTrue(
+            parameters.AAX_LocationDimensionAttribute == 0,
+            'This test needs a company with no warehouse dimension chosen at all.');
+
+        this.assertTrue(this.siteDimensionAccepted(this.unrelatedDimensionAttribute()), 'A dimension offered as the site dimension should not be reported as a collision.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteDimension_Blank_IsNotACollision</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A blank site dimension is not a collision either. Two blanks are equal, but neither names a
+    /// dimension.
+    /// </summary>
+    [SysTestMethod]
+    public void siteDimension_Blank_IsNotACollision()
+    {
+        InventParameters parameters = InventParameters::find();
+        boolean          accepted;
+
+        this.assertTrue(
+            parameters.AAX_LocationDimensionAttribute == 0,
+            'This test needs a company with no warehouse dimension chosen at all.');
+
+        // Asked on a record that already has a blank site dimension, so no standard rule about
+        // changing the field can be the one that answers.
+        parameters.SiteDimensionAttribute = 0;
+        parameters.orig().SiteDimensionAttribute = 0;
+
+        accepted = parameters.validateField(fieldNum(InventParameters, SiteDimensionAttribute));
+
+        str messages = this.infologSince(0);
+        infolog.clear();
+
+        this.assertTrue(accepted, strFmt('A blank site dimension was refused: %1', messages));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseDimension_DimensionOfTheSiteLink_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension the site link uses cannot be chosen for the warehouse link as well.
+    /// </summary>
+    [SysTestMethod]
+    public void warehouseDimension_DimensionOfTheSiteLink_IsRefused()
+    {
+        this.runWarehouseDimensionOfTheSiteIsRefused();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseDimension_NoCollision_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Another dimension, a blank, and any dimension while the site link has none are all accepted.
+    /// </summary>
+    [SysTestMethod]
+    public void warehouseDimension_NoCollision_IsAccepted()
+    {
+        this.runWarehouseDimensionWithoutCollisionIsAccepted();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_InactiveLink_NoStepValidates</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// With no dimension chosen the link cannot be activated, and an inactive link cannot be locked,
+    /// unlocked or deactivated.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_InactiveLink_NoStepValidates()
+    {
+        boolean activate   = AAX_InventLocationDimension_ActivateLink::construct().validate();
+        boolean lock       = AAX_InventLocationDimension_LockLink::construct().validate();
+        boolean unlock     = AAX_InventLocationDimension_UnlockLink::construct().validate();
+        boolean deactivate = AAX_InventLocationDimension_DeactivateLink::construct().validate();
+
+        infolog.clear();
+
+        this.assertFalse(activate, 'A link with no dimension chosen should not be activatable.');
+        this.assertFalse(lock, 'An inactive link should not be lockable.');
+        this.assertFalse(unlock, 'An inactive link should not be unlockable.');
+        this.assertFalse(deactivate, 'An inactive link should not be deactivatable.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>lifecycle_InactiveLink_RunningAStepChangesNothing</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Running the steps anyway leaves the link inactive.
+    /// </summary>
+    [SysTestMethod]
+    public void lifecycle_InactiveLink_RunningAStepChangesNothing()
+    {
+        AAX_InventLocationDimension_ActivateLink::construct().run();
+        AAX_InventLocationDimension_LockLink::construct().run();
+        AAX_InventLocationDimension_UnlockLink::construct().run();
+        AAX_InventLocationDimension_DeactivateLink::construct().run();
+
+        infolog.clear();
+
+        this.assertTrue(this.linkState() == InventMultiSiteDimensionLink::Inactive, 'The link should still be inactive.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

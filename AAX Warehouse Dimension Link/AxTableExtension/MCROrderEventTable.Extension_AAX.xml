@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxTableExtension xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>MCROrderEventTable.Extension_AAX</Name>
+	<FieldGroupExtensions />
+	<FieldGroups />
+	<FieldModifications />
+	<Fields />
+	<FullTextIndexes />
+	<Indexes />
+	<Mappings>
+		<AxTableMapping>
+			<MappingTable>DimensionDefaultMap</MappingTable>
+			<Connections>
+				<AxTableMappingConnection>
+					<MapField>DefaultDimension</MapField>
+					<MapFieldTo>DefaultDimension</MapFieldTo>
+				</AxTableMappingConnection>
+			</Connections>
+		</AxTableMapping>
+	</Mappings>
+	<PropertyModifications />
+	<RelationExtensions />
+	<RelationModifications />
+	<Relations />
+</AxTableExtension>

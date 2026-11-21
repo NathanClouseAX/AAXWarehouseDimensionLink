@@ -13,9 +13,10 @@ class AAX_InventParameters_EH
 				<Name>InventParameters_Post_validateField</Name>
 				<Source><![CDATA[
     /// <summary>
-    ///
+    /// Refuses one financial dimension for both the site link and the warehouse link, whichever of
+    /// the two fields is being set.
     /// </summary>
-    /// <param name="args"></param>
+    /// <param name="args">The pre/post event arguments.</param>
     [PostHandlerFor(tableStr(InventParameters), tableMethodStr(InventParameters, validateField))]
     public static void InventParameters_Post_validateField(XppPrePostArgs args)
     {
@@ -27,10 +28,23 @@ class AAX_InventParameters_EH
         switch(FieldId)
         {
             case fieldNum(InventParameters, SiteDimensionAttribute):
-            if(InventParameters.SiteDimensionAttribute == InventParameters::find().AAX_LocationDimensionAttribute)
+                // Two blanks are equal, but neither names a dimension, so a blank is never a collision.
+                if (InventParameters.SiteDimensionAttribute
+                    && InventParameters.SiteDimensionAttribute == InventParameters::find().AAX_LocationDimensionAttribute)
                 {
-                    //todo use label
-                    ret = checkFailed(strFmt("??"));
+                    ret = checkFailed("@AAX_InventLocationDimLink:WarehouseDimLinkAttributeConflict");
+                    args.setReturnValue(ret);
+                }
+                break;
+
+            case fieldNum(InventParameters, AAX_LocationDimensionAttribute):
+                // The same rule from the other side: the dimension chosen for the warehouse link must
+                // not be the one the site link uses. Both are read from the record being validated,
+                // so a record that sets the two together is caught as well.
+                if (InventParameters.AAX_LocationDimensionAttribute
+                    && InventParameters.AAX_LocationDimensionAttribute == InventParameters.SiteDimensionAttribute)
+                {
+                    ret = checkFailed("@AAX_InventLocationDimLink:WarehouseDimLinkAttributeConflict");
                     args.setReturnValue(ret);
                 }
                 break;

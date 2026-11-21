@@ -1,0 +1,256 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkLineTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Negative tests for records that take their warehouse from inventory dimensions, in a company that
+/// does not have the warehouse dimension link configured: no financial dimension follows the
+/// warehouse, and inventory dimensions behave exactly as the standard application has them.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkLineTest_USSI extends AAX_WhsDimLinkLineScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventDim_SiteFromParent_ParentKeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// No record linked through its inventory dimensions has its dimensions touched.
+    /// </summary>
+    [SysTestMethod]
+    public void inventDim_SiteFromParent_ParentKeepsItsDimensions()
+    {
+        this.runInventDimSiteFromParent();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventDim_SiteFromParent_UncoveredParentIsLeftAlone</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A parent the link does not cover keeps its dimensions.
+    /// </summary>
+    [SysTestMethod]
+    public void inventDim_SiteFromParent_UncoveredParentIsLeftAlone()
+    {
+        this.runInventDimSiteFromParentUncoveredTable();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventDim_RestrictedFieldList_KeepsTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A field list without the warehouse leaves the warehouse of the target alone.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventDim_RestrictedFieldList_KeepsTheWarehouse()
+    {
+        this.runInitFromInventDimHonoursRestrictedList();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventDim_RestrictedFieldList_DoesNotBlankTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A source with no warehouse does not blank a warehouse the field list excluded.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventDim_RestrictedFieldList_DoesNotBlankTheWarehouse()
+    {
+        this.runInitFromInventDimDoesNotBlankExcludedWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventDim_WarehouseInFieldList_CopiesTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A field list that names the warehouse copies it, as the standard method does.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventDim_WarehouseInFieldList_CopiesTheWarehouse()
+    {
+        this.runInitFromInventDimCopiesWarehouseWhenAsked();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventLocation_SameWarehouse_TakesTheSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialising from the warehouse the dimensions carry gives them its site and keeps the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventLocation_SameWarehouse_TakesTheSite()
+    {
+        this.runInitFromInventLocationSetsSite();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventLocation_NoWarehouse_DoesNotWriteTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialising dimensions with no warehouse from a warehouse takes its site only, as the standard method does.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventLocation_NoWarehouse_DoesNotWriteTheWarehouse()
+    {
+        this.runInitFromInventLocationWarehouseStandardBehaviour();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventLocation_AnotherWarehouse_KeepsTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Dimensions that carry one warehouse keep it when they are initialised from another.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventLocation_AnotherWarehouse_KeepsTheWarehouse()
+    {
+        this.runInitFromInventLocationKeepsAnotherWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventLocationAndDefault_SiteAsked_GivesTheSiteAlone</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asking a warehouse for its site alone gives the site alone; the warehouse comes only when it
+    /// was asked for.
+    /// </summary>
+    [SysTestMethod]
+    public void initFromInventLocationAndDefault_SiteAsked_GivesTheSiteAlone()
+    {
+        this.runInitFromInventLocationAndDefaultHonoursFlags();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventDim_WarehouseModified_KeepsTheWarehouseEntered</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse outside a form never overrides the warehouse that was entered.
+    /// </summary>
+    [SysTestMethod]
+    public void inventDim_WarehouseModified_KeepsTheWarehouseEntered()
+    {
+        this.runInventDimWarehouseModifiedKeepsWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventDim_SiteModified_KeepsTheWarehouseOfTheSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site to the site of the warehouse leaves the warehouse alone.
+    /// </summary>
+    [SysTestMethod]
+    public void inventDim_SiteModified_KeepsTheWarehouseOfTheSite()
+    {
+        this.runInventDimSiteModifiedKeepsWarehouseOfTheSite();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>item_LinkedDefaultDimension_IgnoresTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimensions an item offers are the same with and without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void item_LinkedDefaultDimension_IgnoresTheWarehouse()
+    {
+        this.runItemLinkedDefaultDimension();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>item_LinkedDefaultDimension_KeepsTheItemDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimensions an item offers are its own.
+    /// </summary>
+    [SysTestMethod]
+    public void item_LinkedDefaultDimension_KeepsTheItemDimensions()
+    {
+        this.runItemLinkedDefaultDimensionKeepsItemDimensions();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>transferJournal_ToDimension_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The receiving side of a transfer journal line keeps the dimensions of the line.
+    /// </summary>
+    [SysTestMethod]
+    public void transferJournal_ToDimension_KeepsItsDimensions()
+    {
+        this.runTransferJournalToDimension();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>transferJournal_ToDimensionWithoutWarehouse_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A transfer to dimensions with no warehouse keeps the dimensions of the line.
+    /// </summary>
+    [SysTestMethod]
+    public void transferJournal_ToDimensionWithoutWarehouse_KeepsItsDimensions()
+    {
+        this.runTransferJournalToDimensionWithoutWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>movementJournal_ToDimension_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimensions reported for the receiving side of any journal line are those of the line.
+    /// </summary>
+    [SysTestMethod]
+    public void movementJournal_ToDimension_KeepsItsDimensions()
+    {
+        this.runNonTransferJournalToDimension();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

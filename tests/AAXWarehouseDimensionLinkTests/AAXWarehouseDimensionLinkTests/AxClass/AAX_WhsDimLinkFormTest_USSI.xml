@@ -1,0 +1,213 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkFormTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Negative tests for what a user sees on a form, in a company that does not have the warehouse
+/// dimension link configured: changing the warehouse or the site of a record on screen leaves its
+/// financial dimensions alone.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkFormTest_USSI extends AAX_WhsDimLinkFormScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_SalesOrderWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a sales order on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_SalesOrderWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderWarehouseModified(formStr(SalesTable), tableStr(SalesTable), fieldNum(SalesTable, InventSiteId), fieldNum(SalesTable, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_SalesOrderSiteChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a sales order on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_SalesOrderSiteChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderSiteModified(formStr(SalesTable), tableStr(SalesTable), fieldNum(SalesTable, InventSiteId), fieldNum(SalesTable, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_SalesLineWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a sales line on the sales order form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_SalesLineWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormLineWarehouseModified(formStr(SalesTable), tableStr(SalesLine));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_PurchaseOrderWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a purchase order on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_PurchaseOrderWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderWarehouseModified(formStr(PurchTable), tableStr(PurchTable), fieldNum(PurchTable, InventSiteId), fieldNum(PurchTable, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_PurchaseOrderSiteChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a purchase order on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_PurchaseOrderSiteChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderSiteModified(formStr(PurchTable), tableStr(PurchTable), fieldNum(PurchTable, InventSiteId), fieldNum(PurchTable, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_PurchaseLineWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a purchase line on the purchase order form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_PurchaseLineWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormLineWarehouseModified(formStr(PurchTable), tableStr(PurchLine));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_QuotationWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a sales quotation on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_QuotationWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderWarehouseModified(formStr(SalesQuotationTable), tableStr(SalesQuotationTable), fieldNum(SalesQuotationTable, InventSiteId), fieldNum(SalesQuotationTable, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_QuotationLineWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a quotation line on the quotation form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_QuotationLineWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormLineWarehouseModified(formStr(SalesQuotationTable), tableStr(SalesQuotationLine));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_CustomerWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a customer on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_CustomerWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderWarehouseModified(formStr(CustTable), tableStr(CustTable), fieldNum(CustTable, InventSiteId), fieldNum(CustTable, InventLocation));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_VendorWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a vendor on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_VendorWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormHeaderWarehouseModified(formStr(VendTable), tableStr(VendTable), fieldNum(VendTable, InventSiteId), fieldNum(VendTable, InventLocation));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_MovementJournalLineWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a movement journal line on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_MovementJournalLineWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormLineWarehouseModified(formStr(InventJournalMovement), tableStr(InventJournalTrans));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_ProductionOrderWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a production order on its form leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void form_ProductionOrderWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormLineWarehouseModified(formStr(ProdTable), tableStr(ProdTable));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>form_TransferJournalReceivingWarehouseChanged_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the receiving warehouse of a transfer journal line never touches the dimensions of the line.
+    /// </summary>
+    [SysTestMethod]
+    public void form_TransferJournalReceivingWarehouseChanged_KeepsItsDimensions()
+    {
+        this.runFormJournalReceiptDimensions();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

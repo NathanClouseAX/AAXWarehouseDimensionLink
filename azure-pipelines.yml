@@ -1,0 +1,375 @@
+# Azure DevOps pipeline for the AAXWarehouseDimensionLink package and its tests.
+#
+#   Build     compiles the model and the X++ test package on a Microsoft-hosted agent and creates
+#             two unified packages: the model alone, and the model with its tests.
+#   UDE       deploys the model with its tests to the developer environment, then runs the X++
+#             tests there.
+#   Sandbox   deploys the model alone to the sandbox, then runs the C# tests against it over OData.
+#
+# Each stage runs only when the one before it succeeded. A pull request build stops after Build,
+# and only the master branch goes on to the sandbox. The building blocks are those of the
+# AAXWarehouseTools pipelines; Azure DevOps setup is described in docs/Pipeline.md.
+
+name: $(Date:yy.MM.dd)$(Rev:.r)
+
+trigger:
+  branches:
+    include:
+      - master
+      - develop
+  paths:
+    exclude:
+      - docs/*
+      - '*.md'
+
+pr:
+  branches:
+    include:
+      - master
+  paths:
+    exclude:
+      - docs/*
+      - '*.md'
+
+pool:
+  vmImage: windows-2022
+
+variables:
+  # The deployment steps read each environment's state with this service principal
+  - group: PowerPlatform-Auth
+
+  # The developer environment: its Power Platform service connection, its Azure DevOps environment
+  # and its Dataverse address
+  - name: UdeServiceConnection
+    value: NClouse-UDE
+  - name: UdeEnvironment
+    value: Nclouse-ude
+  - name: UdeEnvironmentUrl
+    value: https://nclouse-ude.crm.dynamics.com
+
+  # The sandbox: the same three, and the address of its finance and operations application, which
+  # is where the C# tests send their OData requests
+  - name: SandboxServiceConnection
+    value: NClouse-UAT
+  - name: SandboxEnvironment
+    value: Nclouse-uat
+  - name: SandboxEnvironmentUrl
+    value: https://nclouse-uat.crm.dynamics.com
+  - name: SandboxFinOpsUrl
+    value: https://nclouse-uat.operations.dynamics.com
+
+  # The repository root is a package folder, so it is checked out below a Metadata folder to give
+  # the X++ build its <Metadata>\<Package> layout. Paths derive from Pipeline.Workspace because
+  # Build.SourcesDirectory moves with the checkout: a checkout with a custom path repoints it at
+  # the checkout folder.
+  - name: MetadataPath
+    value: $(Pipeline.Workspace)\s\Metadata
+  - name: PackagePath
+    value: $(Pipeline.Workspace)\s\Metadata\AAXWarehouseDimensionLink
+  - name: NugetConfigsPath
+    value: $(Pipeline.Workspace)\s\Metadata\AAXWarehouseDimensionLink\pipeline
+  - name: NugetsPath
+    value: $(Pipeline.Workspace)\NuGets
+  - name: ToolsPackage
+    value: Microsoft.Dynamics.AX.Platform.CompilerPackage
+  - name: PlatPackage
+    value: Microsoft.Dynamics.AX.Platform.DevALM.BuildXpp
+  - name: App1Package
+    value: Microsoft.Dynamics.AX.Application1.DevALM.BuildXpp
+  - name: App2Package
+    value: Microsoft.Dynamics.AX.Application2.DevALM.BuildXpp
+  - name: AppSuitePackage
+    value: Microsoft.Dynamics.AX.ApplicationSuite.DevALM.BuildXpp
+  - name: ModelPackage
+    value: AAXWarehouseDimensionLink
+  - name: TestPackage
+    value: AAXWarehouseDimensionLinkTests
+
+stages:
+
+  # ------------------------------------------------------------------------------------------------
+  - stage: Build
+    displayName: Build
+    jobs:
+      - job: Build
+        displayName: Build and package
+        steps:
+          - checkout: self
+            path: s/Metadata/AAXWarehouseDimensionLink
+            clean: true
+
+          # The test package lives in this repository under tests, and the X++ build reads every
+          # package from one metadata folder
+          - task: CopyFiles@2
+            displayName: Place the test package beside the model
+            inputs:
+              SourceFolder: $(PackagePath)\tests\$(TestPackage)
+              Contents: '**'
+              TargetFolder: $(MetadataPath)\$(TestPackage)
+
+          - template: pipeline/restore-build-packages.yml
+
+          # Stamps every model descriptor with the build number
+          - task: XppUpdateModelVersion@0
+            displayName: Update model version
+            inputs:
+              XppSourcePath: $(MetadataPath)
+              VersionNumber: $(Build.BuildNumber)
+
+          # Each package's project, relative to its package folder. The test package references the
+          # model, so the model is built first.
+          - template: pipeline/build-packages.yml
+            parameters:
+              packages:
+                - name: AAXWarehouseDimensionLink
+                  project: Projects\AAX_InventLocationDimLink\AAX_InventLocationDimLink\AAX_InventLocationDimLink.rnrproj
+                - name: AAXWarehouseDimensionLinkTests
+                  project: Projects\AAXWarehouseDimensionLinkTests\AAXWarehouseDimensionLinkTests.rnrproj
+
+          # The package the sandbox gets. The test package is never part of it.
+          - task: XppCreatePackage@3
+            displayName: Create the package of the model
+            inputs:
+              XppToolsPath: $(NugetsPath)\$(ToolsPackage)
+              XppBinariesPath: $(Build.BinariesDirectory)
+              XppBinariesSearch: $(ModelPackage)
+              CreateRegularPackage: false
+              CreateCloudPackage: true
+              CloudPackageOutputLocation: $(Build.ArtifactStagingDirectory)\CloudDeployablePackage
+
+          # The package the developer environment gets, where the X++ tests run
+          - task: XppCreatePackage@3
+            displayName: Create the package of the model and its tests
+            inputs:
+              XppToolsPath: $(NugetsPath)\$(ToolsPackage)
+              XppBinariesPath: $(Build.BinariesDirectory)
+              XppBinariesSearch: |-
+                $(ModelPackage)
+                $(TestPackage)
+              CreateRegularPackage: false
+              CreateCloudPackage: true
+              CloudPackageOutputLocation: $(Build.ArtifactStagingDirectory)\CloudDeployablePackageWithTests
+
+          - task: PublishPipelineArtifact@1
+            displayName: Publish the packages
+            condition: succeededOrFailed()
+            inputs:
+              targetPath: $(Build.ArtifactStagingDirectory)
+              artifact: drop
+
+          # The X++ test step finds the tests in the compiled packages
+          - task: PublishPipelineArtifact@1
+            displayName: Publish the compiled packages
+            inputs:
+              targetPath: $(Build.BinariesDirectory)
+              artifact: binaries
+
+  # ------------------------------------------------------------------------------------------------
+  - stage: UDE
+    displayName: Developer environment
+    dependsOn: Build
+    condition: and(succeeded(), ne(variables['Build.Reason'], 'PullRequest'))
+    jobs:
+
+      # As a deployment job it is subject to the checks of the Azure DevOps environment
+      - deployment: Deploy_UDE
+        displayName: 1/2 Deploy - developer environment
+        timeoutInMinutes: 240
+        environment: ${{ variables.UdeEnvironment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: drop
+
+                - template: pipeline/deploy-package.yml
+                  parameters:
+                    label: developer environment
+                    serviceConnection: ${{ variables.UdeServiceConnection }}
+                    environmentUrl: ${{ variables.UdeEnvironmentUrl }}
+                    packageFile: $(Pipeline.Workspace)\drop\CloudDeployablePackageWithTests\TemplatePackage.dll
+
+      # Runs every test of both packages inside the developer environment. The step finds the tests
+      # in the compiled packages, which takes the build packages as well, sends them to the
+      # environment and waits for the results. It only works against a developer environment.
+      - job: Test_UDE
+        displayName: 2/2 X++ tests - developer environment
+        dependsOn: Deploy_UDE
+        timeoutInMinutes: 120
+        steps:
+          - checkout: self
+            path: s/Metadata/AAXWarehouseDimensionLink
+
+          - download: current
+            artifact: binaries
+
+          - template: pipeline/restore-build-packages.yml
+
+          # The versions the tests were built against, from the one place that states them
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              [xml] $config = Get-Content -LiteralPath "$(NugetConfigsPath)\packages.config" -Raw
+              $platform    = ($config.packages.package | Where-Object { $_.id -eq "$(PlatPackage)" }).version
+              $application = ($config.packages.package | Where-Object { $_.id -eq "$(AppSuitePackage)" }).version
+
+              if (-not $platform -or -not $application) {
+                Write-Host "##vso[task.logissue type=error]packages.config doesn't list $(PlatPackage) and $(AppSuitePackage)."
+                exit 1
+              }
+
+              Write-Host "Platform $platform, application $application"
+              Write-Host "##vso[task.setvariable variable=PlatformVersion]$platform"
+              Write-Host "##vso[task.setvariable variable=ApplicationVersion]$application"
+            displayName: Read the build package versions
+
+          - task: PowerPlatformToolInstaller@2
+            displayName: Install Power Platform tools
+
+          # Gives the test step the connection of the service connection
+          - task: PowerPlatformSetConnectionVariables@2
+            displayName: Read the service connection
+            name: UdeConnection
+            inputs:
+              authenticationType: PowerPlatformSPN
+              PowerPlatformSPN: ${{ variables.UdeServiceConnection }}
+
+          - task: RunCloudRuntimeUnitTest@1
+            displayName: Run the X++ tests
+            inputs:
+              PowerPlatformEnvironment: $(UdeConnection.BuildTools.DataverseConnectionString)
+              CloudPackagePlatVersion: $(PlatformVersion)
+              CloudPackageAppVersion: $(ApplicationVersion)
+              PlatformPath: $(NugetsPath)\$(PlatPackage)
+              CompilerPath: $(NugetsPath)\$(ToolsPackage)
+              XppBinariesPath: $(Pipeline.Workspace)\binaries
+              XppBinariesSearch: |-
+                $(ModelPackage)
+                $(TestPackage)
+              ReferencePaths: $(NugetsPath)\$(App1Package)\ref\net40;$(NugetsPath)\$(App2Package)\ref\net40;$(NugetsPath)\$(AppSuitePackage)\ref\net40;$(Pipeline.Workspace)\binaries
+
+          # The step above prints only the first lines of each outcome. It leaves the complete
+          # results, one .trx file per test suite, in a folder below the agent's temp folder.
+          - pwsh: |
+              $target = "$(Common.TestResultsDirectory)\xpp"
+              New-Item -ItemType Directory -Force -Path $target | Out-Null
+              $found = @(Get-ChildItem -Path (Join-Path ([System.IO.Path]::GetTempPath()) 'finOpsTestResultPackaging*') -Recurse -Filter *.trx -ErrorAction SilentlyContinue)
+              $number = 0
+
+              foreach ($file in $found) {
+                $number++
+                Copy-Item -LiteralPath $file.FullName -Destination (Join-Path $target ("{0:000}_{1}" -f $number, $file.Name))
+              }
+
+              Write-Host "Collected $number result file(s)."
+            displayName: Collect the X++ test results
+            condition: succeededOrFailed()
+            continueOnError: true
+
+          # Only for the Tests tab: the test step has already passed or failed the job
+          - task: PublishTestResults@2
+            displayName: Publish the X++ test results
+            condition: succeededOrFailed()
+            continueOnError: true
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '*.trx'
+              searchFolder: $(Common.TestResultsDirectory)\xpp
+              testRunTitle: X++ tests - developer environment
+              failTaskOnFailedTests: false
+
+  # ------------------------------------------------------------------------------------------------
+  - stage: Sandbox
+    displayName: Sandbox
+    dependsOn: UDE
+    condition: and(succeeded(), eq(variables['Build.SourceBranch'], 'refs/heads/master'))
+    jobs:
+
+      - deployment: Deploy_Sandbox
+        displayName: 1/2 Deploy - sandbox
+        timeoutInMinutes: 240
+        environment: ${{ variables.SandboxEnvironment }}
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: current
+                  artifact: drop
+
+                - template: pipeline/deploy-package.yml
+                  parameters:
+                    label: sandbox
+                    serviceConnection: ${{ variables.SandboxServiceConnection }}
+                    environmentUrl: ${{ variables.SandboxEnvironmentUrl }}
+                    packageFile: $(Pipeline.Workspace)\drop\CloudDeployablePackage\TemplatePackage.dll
+
+      # The C# tests sign in as the application of the sandbox's service connection, which must be
+      # registered in the sandbox under System administration > Setup > Microsoft Entra applications
+      - job: Test_Sandbox
+        displayName: 2/2 C# tests - sandbox
+        dependsOn: Deploy_Sandbox
+        timeoutInMinutes: 60
+        steps:
+          - checkout: self
+
+          - task: UseDotNet@2
+            displayName: Use .NET 8
+            inputs:
+              packageType: sdk
+              version: 8.x
+
+          - task: PowerPlatformToolInstaller@2
+            displayName: Install Power Platform tools
+
+          - task: PowerPlatformSetConnectionVariables@2
+            displayName: Read the service connection
+            name: SandboxConnection
+            inputs:
+              authenticationType: PowerPlatformSPN
+              PowerPlatformSPN: ${{ variables.SandboxServiceConnection }}
+
+          - script: >-
+              dotnet test "$(Build.SourcesDirectory)\tests\AAXWarehouseDimensionLink.UdeTests"
+              --configuration Release
+              --logger "trx;LogFileName=environment-tests.trx"
+              --results-directory "$(Common.TestResultsDirectory)\environment"
+            displayName: Run the C# tests
+            env:
+              AAXWDL_ENVIRONMENT_URL: $(SandboxFinOpsUrl)
+              AAXWDL_TENANT_ID: $(SandboxConnection.BuildTools.TenantId)
+              AAXWDL_CLIENT_ID: $(SandboxConnection.BuildTools.ApplicationId)
+              AAXWDL_CLIENT_SECRET: $(SandboxConnection.BuildTools.ClientSecret)
+
+          - task: PublishTestResults@2
+            displayName: Publish the C# test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: VSTest
+              testResultsFiles: '*.trx'
+              searchFolder: $(Common.TestResultsDirectory)\environment
+              testRunTitle: C# tests - sandbox
+              failTaskOnFailedTests: false
+
+          # Without their settings the environment tests are skipped, not failed, so that a build
+          # with no environment stays green. Here there is an environment: a skipped test means the
+          # settings never reached the tests, and the sandbox was not tested at all.
+          - pwsh: |
+              $ErrorActionPreference = "Stop"
+              $file = "$(Common.TestResultsDirectory)\environment\environment-tests.trx"
+
+              if (-not (Test-Path -LiteralPath $file)) {
+                Write-Host "##vso[task.logissue type=error]The C# tests left no results file."
+                exit 1
+              }
+
+              [xml] $results = Get-Content -LiteralPath $file -Raw
+              $counters = $results.TestRun.ResultSummary.Counters
+              $skipped  = [int] $counters.total - [int] $counters.executed
+              Write-Host "Total $($counters.total), executed $($counters.executed), passed $($counters.passed), failed $($counters.failed), skipped $skipped"
+
+              if ($skipped -gt 0) {
+                Write-Host "##vso[task.logissue type=error]$skipped C# test(s) were skipped. The environment address or the sign-in settings did not reach them: check SandboxFinOpsUrl and the sandbox's service connection, which must sign in with a client secret."
+                exit 1
+              }
+            displayName: Check that no C# test was skipped
+            condition: succeededOrFailed()

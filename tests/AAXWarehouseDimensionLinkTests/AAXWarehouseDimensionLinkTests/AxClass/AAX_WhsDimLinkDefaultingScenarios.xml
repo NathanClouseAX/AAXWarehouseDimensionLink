@@ -1,0 +1,313 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkDefaultingScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The scenarios for the two defaulting engines the model plugs into: the document classes that
+/// services and intercompany use to build orders, and the dimension copy that runs whenever a
+/// document takes its dimensions from a customer, a vendor or another document.
+/// </summary>
+/// <remarks>
+/// These are the paths where the state of the link matters. An active link fills in the dimension
+/// of the warehouse but gives way to a value that was entered; a locked link always wins. The
+/// scenarios that depend on the state take it as a parameter and set it for the test.
+///
+/// The document classes are driven with <c>modify</c>, which runs their defaulting without writing
+/// the record.
+/// </remarks>
+public abstract class AAX_WhsDimLinkDefaultingScenarios extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>runAxPurchaseOrderDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxPurchTable.setDefaultDimension</c> is wrapped: a purchase order built through the
+    /// document class takes the dimension of its warehouse.
+    /// </summary>
+    protected void runAxPurchaseOrderDefaulting()
+    {
+        PurchTable   purchTable;
+        AxPurchTable axPurchTable = AxPurchTable::newPurchTable(purchTable);
+
+        axPurchTable.parmInventSiteId(warehouseA.InventSiteId);
+        axPurchTable.parmInventLocationId(warehouseA.InventLocationId);
+        axPurchTable.modify();
+
+        this.assertOutcome(warehouseA, 0, axPurchTable.purchTable().DefaultDimension, 'The purchase order');
+        this.assertEquals(warehouseA.InventLocationId, axPurchTable.purchTable().InventLocationId, 'The warehouse of the purchase order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxSalesOrderDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxSalesTable.setDefaultDimension</c> and <c>setDimension</c> are wrapped: a sales order built
+    /// through the document class takes the dimension of its warehouse.
+    /// </summary>
+    protected void runAxSalesOrderDefaulting()
+    {
+        SalesTable   salesTable;
+        AxSalesTable axSalesTable = AxSalesTable::newSalesTable(salesTable);
+
+        axSalesTable.parmInventSiteId(warehouseA.InventSiteId);
+        axSalesTable.parmInventLocationId(warehouseA.InventLocationId);
+        axSalesTable.modify();
+
+        this.assertOutcome(warehouseA, 0, axSalesTable.salesTable().DefaultDimension, 'The sales order');
+        this.assertEquals(warehouseA.InventLocationId, axSalesTable.salesTable().InventLocationId, 'The warehouse of the sales order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxQuotationDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxSalesQuotationTable.setDefaultDimension</c> is wrapped: a quotation built through the
+    /// document class takes the dimension of its warehouse.
+    /// </summary>
+    protected void runAxQuotationDefaulting()
+    {
+        SalesQuotationTable   salesQuotationTable;
+        AxSalesQuotationTable axSalesQuotationTable = AxSalesQuotationTable::newSalesQuotationTable(salesQuotationTable);
+
+        axSalesQuotationTable.parmInventSiteId(warehouseA.InventSiteId);
+        axSalesQuotationTable.parmInventLocationId(warehouseA.InventLocationId);
+        axSalesQuotationTable.modify();
+
+        this.assertOutcome(warehouseA, 0, axSalesQuotationTable.salesQuotationTable().DefaultDimension, 'The sales quotation');
+        this.assertEquals(warehouseA.InventLocationId, axSalesQuotationTable.salesQuotationTable().InventLocationId, 'The warehouse of the quotation must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxPurchaseOrderWithEnteredDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds a purchase order that arrives with a dimension already entered for the linked
+    /// attribute, and reports what the order ends up with.
+    /// </summary>
+    /// <param name = "_state">The state of the link to run under.</param>
+    /// <returns>The dimensions of the order after defaulting.</returns>
+    protected DimensionDefault runAxPurchaseOrderWithEnteredDimension(InventMultiSiteDimensionLink _state)
+    {
+        PurchTable purchTable;
+
+        this.setLinkState(_state);
+
+        purchTable.DefaultDimension = this.dimensionLinkedTo(warehouseB);
+
+        AxPurchTable axPurchTable = AxPurchTable::newPurchTable(purchTable);
+
+        axPurchTable.parmInventSiteId(warehouseA.InventSiteId);
+        axPurchTable.parmInventLocationId(warehouseA.InventLocationId);
+        axPurchTable.modify();
+
+        return axPurchTable.purchTable().DefaultDimension;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxPurchaseOrderDimensionGetter</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxPurchTable.parmDefaultDimension</c> is wrapped: the dimensions the document class hands
+    /// back are those of the warehouse of the order.
+    /// </summary>
+    protected void runAxPurchaseOrderDimensionGetter()
+    {
+        PurchTable       purchTable;
+        AxPurchTable     axPurchTable = AxPurchTable::newPurchTable(purchTable);
+        DimensionDefault before       = this.startingDimension();
+
+        axPurchTable.parmInventSiteId(warehouseA.InventSiteId);
+        axPurchTable.parmInventLocationId(warehouseA.InventLocationId);
+
+        DimensionDefault handedBack = axPurchTable.parmDefaultDimension(before);
+
+        this.assertOutcome(warehouseA, before, handedBack, 'The dimensions the purchase order class hands back');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxQuotationDimensionGetter</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxSalesQuotationTable.parmDefaultDimension</c> is wrapped the same way.
+    /// </summary>
+    protected void runAxQuotationDimensionGetter()
+    {
+        SalesQuotationTable   salesQuotationTable;
+        AxSalesQuotationTable axSalesQuotationTable = AxSalesQuotationTable::newSalesQuotationTable(salesQuotationTable);
+        DimensionDefault      before = this.startingDimension();
+
+        axSalesQuotationTable.parmInventSiteId(warehouseA.InventSiteId);
+        axSalesQuotationTable.parmInventLocationId(warehouseA.InventLocationId);
+
+        DimensionDefault handedBack = axSalesQuotationTable.parmDefaultDimension(before);
+
+        this.assertOutcome(warehouseA, before, handedBack, 'The dimensions the quotation class hands back');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxSalesLineDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxSalesLine.setDefaultDimension</c> and <c>setDimension</c> are wrapped: a sales line built
+    /// through the document class takes the dimension of the warehouse in its inventory dimensions.
+    /// </summary>
+    protected void runAxSalesLineDefaulting()
+    {
+        SalesLine   salesLine;
+        AxSalesLine axSalesLine = AxSalesLine::newSalesLine(salesLine);
+
+        axSalesLine.axInventDim().parmInventSiteId(warehouseA.InventSiteId);
+        axSalesLine.axInventDim().parmInventLocationId(warehouseA.InventLocationId);
+        axSalesLine.modify();
+
+        this.assertOutcome(warehouseA, 0, axSalesLine.salesLine().DefaultDimension, 'The sales line');
+        this.assertEquals(warehouseA.InventLocationId, axSalesLine.axInventDim().inventDim().InventLocationId, 'The warehouse of the sales line must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxPurchaseLineDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxPurchLine.setDefaultDimension</c> is wrapped: a purchase line built through the document
+    /// class takes the dimension of the warehouse in its inventory dimensions.
+    /// </summary>
+    protected void runAxPurchaseLineDefaulting()
+    {
+        PurchLine   purchLine;
+        AxPurchLine axPurchLine = AxPurchLine::newPurchLine(purchLine);
+
+        axPurchLine.axInventDim().parmInventSiteId(warehouseA.InventSiteId);
+        axPurchLine.axInventDim().parmInventLocationId(warehouseA.InventLocationId);
+        axPurchLine.modify();
+
+        this.assertOutcome(warehouseA, 0, axPurchLine.purchLine().DefaultDimension, 'The purchase line');
+        this.assertEquals(warehouseA.InventLocationId, axPurchLine.axInventDim().inventDim().InventLocationId, 'The warehouse of the purchase line must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runAxQuotationLineDefaulting</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>AxSalesQuotationLine.setDefaultDimension</c> is wrapped: a quotation line built through the
+    /// document class takes the dimension of the warehouse in its inventory dimensions.
+    /// </summary>
+    protected void runAxQuotationLineDefaulting()
+    {
+        SalesQuotationLine   salesQuotationLine;
+        AxSalesQuotationLine axSalesQuotationLine = AxSalesQuotationLine::newSalesQuotationLine(salesQuotationLine);
+
+        axSalesQuotationLine.axInventDim().parmInventSiteId(warehouseA.InventSiteId);
+        axSalesQuotationLine.axInventDim().parmInventLocationId(warehouseA.InventLocationId);
+        axSalesQuotationLine.modify();
+
+        this.assertOutcome(warehouseA, 0, axSalesQuotationLine.salesQuotationLine().DefaultDimension, 'The quotation line');
+        this.assertEquals(warehouseA.InventLocationId, axSalesQuotationLine.axInventDim().inventDim().InventLocationId, 'The warehouse of the quotation line must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>copyOntoSalesOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Copies a set of dimensions onto a sales order that already has dimensions, the way an order
+    /// takes the dimensions of its customer.
+    /// </summary>
+    /// <param name = "_orderDimension">The dimensions the order has before the copy.</param>
+    /// <param name = "_sourceDimension">The dimensions being copied onto it.</param>
+    /// <returns>The dimensions the copy produces.</returns>
+    protected DimensionDefault copyOntoSalesOrder(DimensionDefault _orderDimension, DimensionDefault _sourceDimension)
+    {
+        SalesTable salesTable;
+
+        salesTable.InventSiteId     = warehouseA.InventSiteId;
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+        salesTable.DefaultDimension = _orderDimension;
+
+        return salesTable.copyDimension(_sourceDimension);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runDimensionCopyKeepsWarehouseDimensionOfTheOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimension copy is wrapped: copying dimensions that say nothing about the warehouse onto an
+    /// order must not wipe the warehouse dimension the order already carries.
+    /// </summary>
+    /// <remarks>
+    /// Without the link there is nothing to protect, and the copy must hand back exactly what was
+    /// copied.
+    /// </remarks>
+    protected void runDimensionCopyKeepsWarehouseDimensionOfTheOrder()
+    {
+        DimensionDefault source = this.otherDimension();
+        DimensionDefault onOrder = overrideExpected ? this.dimensionLinkedTo(warehouseA) : 0;
+
+        this.assertTrue(source != 0, 'The company needs a financial dimension other than the linked one.');
+
+        DimensionDefault copied = this.copyOntoSalesOrder(onOrder, source);
+
+        this.assertOutcome(warehouseA, source, copied, 'The copied dimensions');
+
+        if (overrideExpected)
+        {
+            DimensionAttributeValueSetStorage storage = DimensionAttributeValueSetStorage::find(copied);
+            storage.removeDimensionAttribute(linkAttribute);
+
+            this.assertTrue(
+                this.withoutSiteDimension(storage.save()) == this.withoutSiteDimension(source),
+                'The dimensions that were copied should all arrive.');
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runDimensionCopyFromPurchaseOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The copy is the same engine for every document, so a purchase order is protected as well.
+    /// </summary>
+    protected void runDimensionCopyFromPurchaseOrder()
+    {
+        PurchTable       purchTable;
+        DimensionDefault source = this.otherDimension();
+
+        this.assertTrue(source != 0, 'The company needs a financial dimension other than the linked one.');
+
+        purchTable.InventSiteId     = warehouseA.InventSiteId;
+        purchTable.InventLocationId = warehouseA.InventLocationId;
+        purchTable.DefaultDimension = overrideExpected ? this.dimensionLinkedTo(warehouseA) : 0;
+
+        DimensionDefault copied = purchTable.copyDimension(source);
+
+        this.assertOutcome(warehouseA, source, copied, 'The copied dimensions');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

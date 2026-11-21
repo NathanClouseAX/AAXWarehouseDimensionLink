@@ -1,0 +1,170 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkDefaultingTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Negative tests for the document classes and the dimension copy, in a company that does not have the
+/// warehouse dimension link configured: documents get the dimensions the standard application gives them.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkDefaultingTest_USSI extends AAX_WhsDimLinkDefaultingScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase order built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxPurchaseOrderDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axSalesOrder_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales order built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axSalesOrder_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxSalesOrderDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotation_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales quotation built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotation_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxQuotationDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_DimensionGetter_HandsBackWhatItWasGiven</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The purchase order class hands back the dimensions it was given.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_DimensionGetter_HandsBackWhatItWasGiven()
+    {
+        this.runAxPurchaseOrderDimensionGetter();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotation_DimensionGetter_HandsBackWhatItWasGiven</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The quotation class hands back the dimensions it was given.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotation_DimensionGetter_HandsBackWhatItWasGiven()
+    {
+        this.runAxQuotationDimensionGetter();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axSalesLine_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axSalesLine_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxSalesLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseLine_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseLine_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxPurchaseLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotationLine_Defaulting_GetsNoWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A quotation line built through its document class gets no dimension from its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotationLine_Defaulting_GetsNoWarehouseDimension()
+    {
+        this.runAxQuotationLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_SalesOrder_HandsBackWhatWasCopied</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Copying dimensions onto a sales order hands back exactly the dimensions that were copied.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_SalesOrder_HandsBackWhatWasCopied()
+    {
+        this.runDimensionCopyKeepsWarehouseDimensionOfTheOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_PurchaseOrder_HandsBackWhatWasCopied</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Copying dimensions onto a purchase order hands back exactly the dimensions that were copied.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_PurchaseOrder_HandsBackWhatWasCopied()
+    {
+        this.runDimensionCopyFromPurchaseOrder();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

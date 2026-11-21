@@ -1,0 +1,363 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEntityScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The scenarios for documents that arrive through data entities, which is how imports and OData
+/// clients create them. Orders and lines are really inserted, with the defaulting the entities run,
+/// and are rolled back with the test.
+/// </summary>
+/// <remarks>
+/// A document that comes in this way has no dimensions of its own to compare against; they come from
+/// the customer, the vendor and the item. So each scenario creates the document twice, with and
+/// without a warehouse, and the document without one is the baseline: in a company with the link the
+/// warehouse must add its dimension, and in a company without it the two must come out the same.
+///
+/// The same scenarios are run from outside, against a deployed environment, by the C# tests of this
+/// repository.
+/// </remarks>
+public abstract class AAX_WhsDimLinkEntityScenarios extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>importPurchaseOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a purchase order through its data entity.
+    /// </summary>
+    /// <param name = "_inventSiteId">The receiving site.</param>
+    /// <param name = "_inventLocationId">The receiving warehouse; blank for none.</param>
+    /// <returns>The purchase order.</returns>
+    protected PurchTable importPurchaseOrder(InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        PurchPurchaseOrderHeaderV2Entity header;
+
+        header.initValue();
+        header.OrderVendorAccountNumber    = this.anyVendor().AccountNum;
+        header.DefaultReceivingSiteId      = _inventSiteId;
+        header.DefaultReceivingWarehouseId = _inventLocationId;
+        header.insert();
+
+        PurchTable purchTable = PurchTable::find(header.PurchaseOrderNumber);
+
+        this.assertTrue(purchTable.RecId != 0, 'The purchase order was not created through its entity.');
+
+        return purchTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importPurchaseLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a line to a purchase order through its data entity.
+    /// </summary>
+    /// <param name = "_purchTable">The purchase order.</param>
+    /// <param name = "_inventSiteId">The receiving site of the line.</param>
+    /// <param name = "_inventLocationId">The receiving warehouse of the line; blank for none.</param>
+    /// <returns>The purchase line.</returns>
+    protected PurchLine importPurchaseLine(PurchTable _purchTable, InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        PurchPurchaseOrderLineV2Entity line;
+        PurchLine                      purchLine;
+
+        line.initValue();
+        line.PurchaseOrderNumber     = _purchTable.PurchId;
+        line.ItemNumber              = this.anyItem().ItemId;
+        line.OrderedPurchaseQuantity = 1;
+        line.ReceivingSiteId         = _inventSiteId;
+        line.ReceivingWarehouseId    = _inventLocationId;
+        line.insert();
+
+        select firstonly purchLine
+            order by purchLine.LineNumber desc
+            where purchLine.PurchId == _purchTable.PurchId;
+
+        this.assertTrue(purchLine.RecId != 0, 'The purchase line was not created through its entity.');
+
+        return purchLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importSalesOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a sales order through its data entity.
+    /// </summary>
+    /// <param name = "_inventSiteId">The shipping site.</param>
+    /// <param name = "_inventLocationId">The shipping warehouse; blank for none.</param>
+    /// <returns>The sales order.</returns>
+    protected SalesTable importSalesOrder(InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        SalesOrderHeaderV4Entity header;
+
+        header.initValue();
+        header.OrderingCustomerAccountNumber = this.anyCustomer().AccountNum;
+        header.DefaultShippingSiteId         = _inventSiteId;
+        header.DefaultShippingWarehouseId    = _inventLocationId;
+        header.insert();
+
+        SalesTable salesTable = SalesTable::find(header.SalesOrderNumber);
+
+        this.assertTrue(salesTable.RecId != 0, 'The sales order was not created through its entity.');
+
+        return salesTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importSalesLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a line to a sales order through its data entity.
+    /// </summary>
+    /// <param name = "_salesTable">The sales order.</param>
+    /// <param name = "_inventSiteId">The shipping site of the line.</param>
+    /// <param name = "_inventLocationId">The shipping warehouse of the line; blank for none.</param>
+    /// <returns>The sales line.</returns>
+    protected SalesLine importSalesLine(SalesTable _salesTable, InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        SalesOrderLineV2Entity line;
+        SalesLine              salesLine;
+
+        line.initValue();
+        line.SalesOrderNumber     = _salesTable.SalesId;
+        line.ItemNumber           = this.anyItem().ItemId;
+        line.OrderedSalesQuantity = 1;
+        line.ShippingSiteId       = _inventSiteId;
+        line.ShippingWarehouseId  = _inventLocationId;
+        line.insert();
+
+        select firstonly salesLine
+            order by salesLine.LineNum desc
+            where salesLine.SalesId == _salesTable.SalesId;
+
+        this.assertTrue(salesLine.RecId != 0, 'The sales line was not created through its entity.');
+
+        return salesLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedPurchaseOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase order imported with a warehouse.
+    /// </summary>
+    protected void runImportedPurchaseOrder()
+    {
+        PurchTable withWarehouse    = this.importPurchaseOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        PurchTable withoutWarehouse = this.importPurchaseOrder(warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The imported purchase order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedPurchaseLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line imported with a warehouse of its own, onto an order without one.
+    /// </summary>
+    protected void runImportedPurchaseLine()
+    {
+        PurchTable purchTable       = this.importPurchaseOrder(warehouseA.InventSiteId, '');
+        PurchLine  withWarehouse    = this.importPurchaseLine(purchTable, warehouseA.InventSiteId, warehouseA.InventLocationId);
+        PurchLine  withoutWarehouse = this.importPurchaseLine(purchTable, warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.inventDim().InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The imported purchase line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedSalesOrder</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales order imported with a warehouse.
+    /// </summary>
+    protected void runImportedSalesOrder()
+    {
+        SalesTable withWarehouse    = this.importSalesOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesTable withoutWarehouse = this.importSalesOrder(warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The imported sales order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedSalesLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line imported with a warehouse of its own, onto an order without one.
+    /// </summary>
+    protected void runImportedSalesLine()
+    {
+        SalesTable salesTable       = this.importSalesOrder(warehouseA.InventSiteId, '');
+        SalesLine  withWarehouse    = this.importSalesLine(salesTable, warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesLine  withoutWarehouse = this.importSalesLine(salesTable, warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.inventDim().InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The imported sales line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importQuotation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Creates a sales quotation through its data entity.
+    /// </summary>
+    /// <param name = "_inventSiteId">The shipping site.</param>
+    /// <param name = "_inventLocationId">The shipping warehouse; blank for none.</param>
+    /// <returns>The sales quotation.</returns>
+    protected SalesQuotationTable importQuotation(InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        SalesQuotationHeaderV2Entity header;
+
+        header.initValue();
+        header.RequestingCustomerAccountNumber = this.anyCustomer().AccountNum;
+        header.DefaultShippingSiteId           = _inventSiteId;
+        header.DefaultShippingWarehouseId      = _inventLocationId;
+
+        // A company may be set to ask whether an opportunity should be created; an import cannot answer.
+        header.SkipOpportunityCreationPrompt   = NoYes::Yes;
+        header.insert();
+
+        SalesQuotationTable salesQuotationTable = SalesQuotationTable::find(header.SalesQuotationNumber);
+
+        this.assertTrue(salesQuotationTable.RecId != 0, 'The sales quotation was not created through its entity.');
+
+        return salesQuotationTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>importQuotationLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a line to a sales quotation through its data entity.
+    /// </summary>
+    /// <param name = "_salesQuotationTable">The sales quotation.</param>
+    /// <param name = "_inventSiteId">The shipping site of the line.</param>
+    /// <param name = "_inventLocationId">The shipping warehouse of the line; blank for none.</param>
+    /// <returns>The quotation line.</returns>
+    protected SalesQuotationLine importQuotationLine(SalesQuotationTable _salesQuotationTable, InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        SalesQuotationLineV2Entity line;
+        SalesQuotationLine         salesQuotationLine;
+
+        line.initValue();
+        line.SalesQuotationNumber   = _salesQuotationTable.QuotationId;
+        line.ItemNumber             = this.anyItem().ItemId;
+        line.RequestedSalesQuantity = 1;
+        line.ShippingSiteId         = _inventSiteId;
+        line.ShippingWarehouseId    = _inventLocationId;
+        line.insert();
+
+        select firstonly salesQuotationLine
+            order by salesQuotationLine.LineNum desc
+            where salesQuotationLine.QuotationId == _salesQuotationTable.QuotationId;
+
+        this.assertTrue(salesQuotationLine.RecId != 0, 'The quotation line was not created through its entity.');
+
+        return salesQuotationLine;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedQuotationLine</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A quotation line imported with a warehouse of its own, onto a quotation without one.
+    /// </summary>
+    protected void runImportedQuotationLine()
+    {
+        SalesQuotationTable salesQuotationTable = this.importQuotation(warehouseA.InventSiteId, '');
+        SalesQuotationLine  withWarehouse       = this.importQuotationLine(salesQuotationTable, warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesQuotationLine  withoutWarehouse    = this.importQuotationLine(salesQuotationTable, warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.inventDim().InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The imported quotation line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedPurchaseLineForAnotherWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line imported for another warehouse than its order. The line must carry the
+    /// dimension of its own warehouse, not the one it would inherit from the order, or a locked link
+    /// refuses to post it.
+    /// </summary>
+    protected void runImportedPurchaseLineForAnotherWarehouse()
+    {
+        PurchTable purchTable = this.importPurchaseOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        PurchLine  purchLine  = this.importPurchaseLine(purchTable, warehouseB.InventSiteId, warehouseB.InventLocationId);
+
+        this.assertEquals(warehouseB.InventLocationId, purchLine.inventDim().InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertLinkedTo(warehouseA, purchTable.DefaultDimension, 'The imported purchase order');
+        this.assertLinkedTo(warehouseB, purchLine.DefaultDimension, 'The imported purchase line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedSalesLineForAnotherWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line imported for another warehouse than its order. The line must carry the dimension
+    /// of its own warehouse, not the one it would inherit from the order, or a locked link refuses to
+    /// post it.
+    /// </summary>
+    protected void runImportedSalesLineForAnotherWarehouse()
+    {
+        SalesTable salesTable = this.importSalesOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesLine  salesLine  = this.importSalesLine(salesTable, warehouseB.InventSiteId, warehouseB.InventLocationId);
+
+        this.assertEquals(warehouseB.InventLocationId, salesLine.inventDim().InventLocationId, 'The warehouse that was imported must not be overridden.');
+        this.assertLinkedTo(warehouseA, salesTable.DefaultDimension, 'The imported sales order');
+        this.assertLinkedTo(warehouseB, salesLine.DefaultDimension, 'The imported sales line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runImportedLineOnOrderOfTheSameWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The everyday import: an order and its lines for one warehouse. Order and lines must agree.
+    /// </summary>
+    protected void runImportedLineOnOrderOfTheSameWarehouse()
+    {
+        PurchTable purchTable = this.importPurchaseOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        PurchLine  purchLine  = this.importPurchaseLine(purchTable, warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesTable salesTable = this.importSalesOrder(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        SalesLine  salesLine  = this.importSalesLine(salesTable, warehouseA.InventSiteId, warehouseA.InventLocationId);
+
+        this.assertLinkedTo(warehouseA, purchLine.DefaultDimension, 'The imported purchase line');
+        this.assertLinkedTo(warehouseA, salesLine.DefaultDimension, 'The imported sales line');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -12,23 +12,44 @@ public final class AAX_InventDim_Extension
 			<Method>
 				<Name>initFromInventDim</Name>
 				<Source><![CDATA[
-    public void initFromInventDim(
-        InventDim   _fromInventDim,
-        List        _dimFields)
+    /// <summary>
+    /// Carries the warehouse across when one set of inventory dimensions is initialised from another.
+    /// </summary>
+    /// <param name = "_fromInventDim">The dimensions to copy from.</param>
+    /// <param name = "_dimFields">The dimension fields the caller asked to copy.</param>
+    /// <remarks>
+    /// The warehouse is only copied when the caller listed it in <c>_dimFields</c>.
+    ///
+    /// Writing it regardless overwrites what the caller had already set, and blanks it when the source
+    /// carries no warehouse. Callers pass a restricted list precisely to protect the dimensions they
+    /// have populated themselves: <c>WhsrfControlData.inventDimForFindingBatchInLocation</c> takes the
+    /// warehouse and the location from the warehouse app, then copies only the product dimensions off
+    /// the work line, so forcing the work line's warehouse in breaks the batch lookup that follows.
+    /// The browser paths pass the full field list, which is why this only ever showed up on a device.
+    ///
+    /// See https://github.com/NathanClouseAX/AAXWarehouseDimensionLink/issues/13
+    ///
+    /// A flow that needs the warehouse to travel must ask for it, the way the line type extensions do
+    /// by setting <c>InventDimParm.InventLocationIdFlag</c> before defaulting.
+    /// </remarks>
+    public void initFromInventDim(InventDim _fromInventDim, List _dimFields)
     {
-        InventParameters    InventParameters = InventParameters::find();
-        
-        FieldId         inventDimFieldId    =   fieldNum(InventDim, InventLocationId); 
-        //fieldName2Id(tableNum(InventDim), InventLocationId);
-
         next initFromInventDim(_fromInventDim, _dimFields);
 
-
-
-        //add inventLocationId (warehouse) to the list
-        if(!InventParameters.AAX_isLocationDimensionLinkInactive())
+        if (!_dimFields || InventParameters::find().AAX_isLocationDimensionLinkInactive())
         {
-            this.(inventDimFieldId) = _fromInventDim.(inventDimFieldId);
+            return;
+        }
+
+        ListEnumerator enumerator = _dimFields.getEnumerator();
+
+        while (enumerator.moveNext())
+        {
+            if (enumerator.current() == fieldNum(InventDim, InventLocationId))
+            {
+                this.InventLocationId = _fromInventDim.InventLocationId;
+                break;
+            }
         }
     }
 

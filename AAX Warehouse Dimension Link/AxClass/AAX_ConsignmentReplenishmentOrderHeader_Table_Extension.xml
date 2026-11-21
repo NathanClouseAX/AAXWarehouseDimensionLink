@@ -49,7 +49,7 @@ public final class AAX_ConsignmentReplenishmentOrderHeader_Table_Extension
         switch (_fieldId)
         {
             case fieldNum(ConsignmentReplenishmentOrderHeader, DefaultReceivingWarehouseId):
-                ret = this.AAX_InventStorageDimMap::validateField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
+                ret = ret && this.AAX_InventStorageDimMap::validateField(fieldNum(AAX_InventStorageDimMap, InventLocationId));
                 break;
         }
 

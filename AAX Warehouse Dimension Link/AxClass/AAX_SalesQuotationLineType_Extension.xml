@@ -13,38 +13,29 @@ public final class AAX_SalesQuotationLineType_Extension
 			<Method>
 				<Name>defaultFromField</Name>
 				<Source><![CDATA[
+    /// <summary>
+    /// Links a quotation line to the dimension of its own warehouse once its inventory dimensions have
+    /// been defaulted.
+    /// </summary>
+    /// <param name = "_fieldId">The field being defaulted.</param>
+    /// <param name = "_userInput">true when the value was entered by the user; otherwise, false.</param>
+    /// <remarks>
+    /// Standard does all of the defaulting, the site link included, and none of it is repeated here.
+    /// What it knows nothing of is the warehouse link: a line that is given a warehouse of its own,
+    /// as an import supplies it, or the default warehouse of its item for a new site, would keep
+    /// the warehouse dimension of its quotation. So the line is linked here, after standard has made its
+    /// inventory dimensions final.
+    /// </remarks>
     public void defaultFromField(FieldId _fieldId, boolean _userInput)
     {
         next defaultFromField(_fieldId, _userInput);
 
-        switch (_fieldId)
+        if (_fieldId == fieldNum(SalesQuotationLine, InventDimId) && preDefaultingInventDim.InventLocationId)
         {
-            case fieldNum(SalesQuotationLine, InventDimId):
-                InventDim mergedDim = salesQuotationLine.inventDim();
+            InventDim lineInventDim = salesQuotationLine.inventDim();
 
-                if (preDefaultingInventDim.InventSiteId && mergedDim.InventSiteId != preDefaultingInventDim.InventSiteId && !preDefaultingInventDim.InventLocationId)
-                {
-                    preDefaultingInventDim.AAX_InventStorageDimMap::modifiedInventSiteFromParent(salesQuotationLine);
-                    preDefaultingInventDimParm.InventLocationIdFlag = NoYes::Yes;
-                }
-
-                if (preDefaultingInventDim.InventLocationId
-                    && !preDefaultingInventDim.InventSiteId
-                    && (mergedDim.InventLocationId != preDefaultingInventDim.InventLocationId || !mergedDim.InventSiteId))
-                {
-                    preDefaultingInventDim.AAX_InventStorageDimMap::modifiedInventLocationFromParent(salesQuotationLine);
-                    preDefaultingInventDimParm.InventSiteIdFlag = mergedDim.InventSiteId != preDefaultingInventDim.InventSiteId;
-                    preDefaultingInventDimParm.InventLocationIdFlag = true;
-                }
-
-                mergedDim.initFromInventDim(preDefaultingInventDim, preDefaultingInventDimParm.selectedDimFields());
-                salesQuotationLine.modifyInventDimSet(mergedDim, InventDim::dimFieldList2Set(preDefaultingInventDimParm.selectedDimFields()));
-                mergedInventDimId = salesQuotationLine.InventDimId;
-                break;
-           
+            AAX_InventLocationDimensionLink::newDimensionTables(salesQuotationLine, lineInventDim).linkDimension();
         }
-
-        salesQuotationLine.modifiedField(_fieldId, false);
     }
 
 ]]></Source>

@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkEntityTest_USMF</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Positive tests for documents created through data entities, in a company that has the warehouse
+/// dimension link configured: a document imported with a warehouse carries the dimension of that warehouse.
+/// </summary>
+[SysTestCaseDataDependency('USMF')]
+public final class AAX_WhsDimLinkEntityTest_USMF extends AAX_WhsDimLinkEntityScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_PurchaseOrderWithWarehouse_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase order imported with a warehouse carries the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_PurchaseOrderWithWarehouse_TakesTheWarehouseDimension()
+    {
+        this.runImportedPurchaseOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_PurchaseLineWithWarehouse_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line imported with a warehouse carries the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_PurchaseLineWithWarehouse_TakesTheWarehouseDimension()
+    {
+        this.runImportedPurchaseLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_SalesOrderWithWarehouse_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales order imported with a warehouse carries the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_SalesOrderWithWarehouse_TakesTheWarehouseDimension()
+    {
+        this.runImportedSalesOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_SalesLineWithWarehouse_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line imported with a warehouse carries the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_SalesLineWithWarehouse_TakesTheWarehouseDimension()
+    {
+        this.runImportedSalesLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_QuotationLineWithWarehouse_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A quotation line imported with a warehouse carries the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_QuotationLineWithWarehouse_TakesTheWarehouseDimension()
+    {
+        this.runImportedQuotationLine();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_PurchaseLineForAnotherWarehouse_TakesTheDimensionOfItsOwnWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line for another warehouse than its order carries the dimension of its own warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_PurchaseLineForAnotherWarehouse_TakesTheDimensionOfItsOwnWarehouse()
+    {
+        this.runImportedPurchaseLineForAnotherWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_SalesLineForAnotherWarehouse_TakesTheDimensionOfItsOwnWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line for another warehouse than its order carries the dimension of its own warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void import_SalesLineForAnotherWarehouse_TakesTheDimensionOfItsOwnWarehouse()
+    {
+        this.runImportedSalesLineForAnotherWarehouse();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>import_LinesOnOrdersOfTheSameWarehouse_AgreeWithTheirOrders</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lines imported for the warehouse of their order carry the same warehouse dimension as the order.
+    /// </summary>
+    [SysTestMethod]
+    public void import_LinesOnOrdersOfTheSameWarehouse_AgreeWithTheirOrders()
+    {
+        this.runImportedLineOnOrderOfTheSameWarehouse();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

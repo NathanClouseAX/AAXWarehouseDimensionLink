@@ -18,20 +18,20 @@ class AAX_ProdJournalRoute_EH
     [PostHandlerFor(tableStr(ProdJournalRoute), tableMethodStr(ProdJournalRoute, checkInventSiteDimension))]
     public static void ProdJournalRoute_Post_checkInventSiteDimension(XppPrePostArgs args)
     {
-        AAX_InventLocationDimensionCheck    AAX_InventLocationDimensionCheck = AAX_InventLocationDimensionCheck::newStandard();
-        ProdJournalRoute ProdJournalRoute;
-        boolean ret;
+        boolean ret = args.getReturnValue();
 
-        ProdJournalRoute = args.getThis();
-
-        AAX_InventLocationDimensionCheck = AAX_InventLocationDimensionCheck::newStandard();
-
-        ret = AAX_InventLocationDimensionCheck.checkDimensions(ProdJournalRoute.prodTable().inventDim(),ProdJournalRoute.DefaultDimension);
-
-        if(!ret)
+        if (ret)
         {
-            throw error(strFmt("@SYS19378", funcName()));
+            ProdJournalRoute prodJournalRoute = args.getThis();
+
+            // Return the result rather than throwing: a mismatch must fail the line the same way the
+            // standard check does, not abort the surrounding journal post.
+            ret = AAX_InventLocationDimensionCheck::newStandard().checkDimensions(
+                prodJournalRoute.prodTable().inventDim(),
+                prodJournalRoute.DefaultDimension);
         }
+
+        args.setReturnValue(ret);
     }
 
 ]]></Source>

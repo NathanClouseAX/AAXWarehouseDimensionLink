@@ -1,0 +1,233 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_InventLocationDimensionLinkTest</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Tests the parts of the warehouse dimension link that can be checked without posting anything.
+/// </summary>
+/// <remarks>
+/// These cover the registry that drives the update and the validation, and the guards that decide
+/// whether the link applies at all. Both are places where a copy-and-paste mistake is invisible at
+/// build time: a table can be listed for update with no way to reach its warehouse, or a link can be
+/// handed a field id of zero.
+/// </remarks>
+public class AAX_InventLocationDimensionLinkTest extends SysTestCase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>queryContainsTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether a data source or any of its children reads a given table.
+    /// </summary>
+    /// <param name = "_qbds">The data source to search from.</param>
+    /// <param name = "_tableId">The table to look for.</param>
+    /// <returns>true when the table is part of the branch; otherwise, false.</returns>
+    private boolean queryContainsTable(QueryBuildDataSource _qbds, TableId _tableId)
+    {
+        if (_qbds.table() == _tableId)
+        {
+            return true;
+        }
+
+        for (int i = 1; i <= _qbds.childDataSourceCount(); i++)
+        {
+            if (this.queryContainsTable(_qbds.childDataSourceNo(i), _tableId))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>everyRegisteredTableCanReachItsWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Every table the update writes to must be able to reach the warehouse it should match.
+    /// </summary>
+    [SysTestMethod]
+    public void everyRegisteredTableCanReachItsWarehouse()
+    {
+        container tableIds = AAX_InventLocationDimensionLinkTables::tableIds();
+
+        this.assertTrue(conLen(tableIds) > 0);
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId tableId = conPeek(tableIds, i);
+
+            Query query = AAX_InventLocationDimensionLinkTables::openTransactionQuery(tableId, false);
+
+            this.assertEquals(tableId, query.dataSourceNo(1).table());
+
+            this.assertTrue(
+                this.queryContainsTable(query.dataSourceNo(1), tableNum(InventLocation)),
+                strFmt('The query for %1 does not join InventLocation.', tableId2Name(tableId)));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>everyRegisteredTableIsADimensionDefaultMap</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The update writes through <c>DimensionDefaultMap</c>, so every registered table must be mapped
+    /// to it.
+    /// </summary>
+    [SysTestMethod]
+    public void everyRegisteredTableIsADimensionDefaultMap()
+    {
+        container tableIds = AAX_InventLocationDimensionLinkTables::tableIds();
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId tableId = conPeek(tableIds, i);
+
+            this.assertTrue(
+                SysDictTable::isTableMapped(tableNum(DimensionDefaultMap), tableId),
+                strFmt('%1 is registered for the warehouse dimension link but is not a DimensionDefaultMap.',
+                       tableId2Name(tableId)));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>everyRegisteredTableHasUsablePrefixFields</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The Infolog prefix names the record that failed, so its fields must exist on the table.
+    /// </summary>
+    [SysTestMethod]
+    public void everyRegisteredTableHasUsablePrefixFields()
+    {
+        container tableIds = AAX_InventLocationDimensionLinkTables::tableIds();
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId   tableId      = conPeek(tableIds, i);
+            container prefixFields = AAX_InventLocationDimensionLinkTables::prefixFields(tableId);
+
+            this.assertTrue(
+                conLen(prefixFields) > 0,
+                strFmt('%1 has no prefix fields.', tableId2Name(tableId)));
+
+            for (int j = 1; j <= conLen(prefixFields); j++)
+            {
+                FieldId fieldId = conPeek(prefixFields, j);
+
+                this.assertTrue(
+                    fieldId2Name(tableId, fieldId) != '',
+                    strFmt('Prefix field %1 does not exist on %2.', fieldId, tableId2Name(tableId)));
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkIsInertForATableWithoutAWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A table with no warehouse field must fall through to the implementation that does nothing,
+    /// rather than being handed a field id of zero.
+    /// </summary>
+    [SysTestMethod]
+    public void linkIsInertForATableWithoutAWarehouse()
+    {
+        CompanyInfo companyInfo;
+
+        AAX_InventLocationDimensionLink link =
+            AAX_InventLocationDimensionLink::newDimensionTables(companyInfo, companyInfo);
+
+        this.assertTrue(link is AAX_InventLocationDimensionLink_Null);
+
+        // Must not throw: the null implementation ignores the buffers entirely.
+        link.linkDimension();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseFieldResolvesOnTheTablesTheLinkCovers</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The tables the link defaults onto must expose a warehouse field the link can read.
+    /// </summary>
+    /// <remarks>
+    /// The customer, vendor and retail channel tables call the field <c>InventLocation</c>; everything
+    /// else calls it <c>InventLocationId</c>. Both spellings must resolve.
+    /// </remarks>
+    [SysTestMethod]
+    public void warehouseFieldResolvesOnTheTablesTheLinkCovers()
+    {
+        container tableIds = [
+            tableNum(SalesTable),
+            tableNum(PurchTable),
+            tableNum(SalesQuotationTable),
+            tableNum(PurchRFQTable),
+            tableNum(PurchRFQCaseTable),
+            tableNum(VendInvoiceInfoTable),
+            tableNum(InventDim),
+            tableNum(CustTable),
+            tableNum(VendTable),
+            tableNum(RetailChannelTable)];
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId tableId = conPeek(tableIds, i);
+
+            FieldId fieldId = fieldName2id(tableId, fieldStr(InventDim, InventLocationId));
+
+            if (!fieldId)
+            {
+                fieldId = fieldName2id(tableId, identifierStr(InventLocation));
+            }
+
+            this.assertTrue(
+                fieldId != 0,
+                strFmt('No warehouse field could be resolved on %1.', tableId2Name(tableId)));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>initFromInventDimLeavesExcludedFieldsAlone</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A restricted field list must be honoured: a warehouse the caller has already set must survive.
+    /// </summary>
+    /// <remarks>
+    /// This is the contract that issue 13 broke. Warehouse app flows set the warehouse themselves and
+    /// then copy only the product dimensions off a work line; writing the warehouse regardless
+    /// overwrote it, and blanked it whenever the source carried none.
+    /// </remarks>
+    [SysTestMethod]
+    public void initFromInventDimLeavesExcludedFieldsAlone()
+    {
+        InventDim target;
+        InventDim source;
+
+        target.InventLocationId = 'AAXTGT';
+        source.InventLocationId = 'AAXSRC';
+
+        target.initFromInventDim(source, InventDim::dimProductDimFieldList());
+
+        this.assertEquals('AAXTGT', target.InventLocationId,
+            'A warehouse the caller set was overwritten by a field list that excluded it.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -1,0 +1,255 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkHeaderTest_USSI</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Negative tests for document headers and master data, in a company that does not have the warehouse
+/// dimension link configured: nothing may touch the financial dimensions of a record, and the rules on
+/// the warehouse itself must be the standard ones.
+/// </summary>
+[SysTestCaseDataDependency('USSI')]
+public final class AAX_WhsDimLinkHeaderTest_USSI extends AAX_WhsDimLinkHeaderScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkNotConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>salesOrder_SiteFromParent_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Re-evaluating the site of a sales order leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void salesOrder_SiteFromParent_KeepsItsDimensions()
+    {
+        this.runSalesOrderSiteFromParent();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>salesOrder_SetInventSiteId_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Giving a sales order its site from code leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void salesOrder_SetInventSiteId_KeepsItsDimensions()
+    {
+        this.runSalesOrderSetInventSiteId();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>salesOrder_SiteModified_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a sales order leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void salesOrder_SiteModified_KeepsItsDimensions()
+    {
+        this.runSalesOrderSiteModified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>salesOrder_WarehouseModified_KeepsTheWarehouseEntered</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a sales order outside a form never overrides the warehouse itself.
+    /// </summary>
+    [SysTestMethod]
+    public void salesOrder_WarehouseModified_KeepsTheWarehouseEntered()
+    {
+        this.runSalesOrderWarehouseModified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrder_SiteFromParent_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Re-evaluating the site of a purchase order leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void purchaseOrder_SiteFromParent_KeepsItsDimensions()
+    {
+        this.runPurchaseOrderSiteFromParent();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrder_SetInventSiteId_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Giving a purchase order its site from code leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void purchaseOrder_SetInventSiteId_KeepsItsDimensions()
+    {
+        this.runPurchaseOrderSetInventSiteId();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrder_SiteModified_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a purchase order leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void purchaseOrder_SiteModified_KeepsItsDimensions()
+    {
+        this.runPurchaseOrderSiteModified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrder_WarehouseModified_KeepsTheWarehouseEntered</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a purchase order outside a form never overrides the warehouse itself.
+    /// </summary>
+    [SysTestMethod]
+    public void purchaseOrder_WarehouseModified_KeepsTheWarehouseEntered()
+    {
+        this.runPurchaseOrderWarehouseModified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrder_InitFromVendor_DimensionsIgnoreTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The dimensions a purchase order takes from its vendor are the same with or without a warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void purchaseOrder_InitFromVendor_DimensionsIgnoreTheWarehouse()
+    {
+        this.runPurchaseOrderInitFromVendor();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>quotation_SiteFromParent_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Re-evaluating the site of a sales quotation leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void quotation_SiteFromParent_KeepsItsDimensions()
+    {
+        this.runQuotationSiteFromParent();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>quotation_SiteModified_KeepsItsDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a sales quotation leaves its dimensions alone.
+    /// </summary>
+    [SysTestMethod]
+    public void quotation_SiteModified_KeepsItsDimensions()
+    {
+        this.runQuotationSiteModified();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateField_WarehouseOfTheSite_IsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that belongs to the site of the record is never refused, on any table the model wraps.
+    /// </summary>
+    [SysTestMethod]
+    public void validateField_WarehouseOfTheSite_IsAccepted()
+    {
+        this.runWarehouseOfTheSiteIsAccepted();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>validateField_WarehouseOfAnotherSite_IsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that belongs to another site than the record is refused, as the standard site check does.
+    /// </summary>
+    [SysTestMethod]
+    public void validateField_WarehouseOfAnotherSite_IsRefused()
+    {
+        this.runWarehouseOfAnotherSiteIsRefused();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteChange_WarehouseOfTheSite_IsKept</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that belongs to the new site of the record is not overridden.
+    /// </summary>
+    [SysTestMethod]
+    public void siteChange_WarehouseOfTheSite_IsKept()
+    {
+        this.runSiteChangeKeepsWarehouseOfTheSite();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>siteChange_WarehouseOfAnotherSite_IsCleared</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that does not belong to the new site of the record is cleared, as the standard site logic does.
+    /// </summary>
+    [SysTestMethod]
+    public void siteChange_WarehouseOfAnotherSite_IsCleared()
+    {
+        this.runSiteChangeClearsWarehouseOfAnotherSite();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>warehouseChange_WarehouseEntered_IsKept</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The warehouse entered on a record is never overridden by the change itself.
+    /// </summary>
+    [SysTestMethod]
+    public void warehouseChange_WarehouseEntered_IsKept()
+    {
+        this.runWarehouseChangeKeepsWarehouseEntered();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

@@ -84,10 +84,10 @@ class AAX_InventLocationDimensionLink_DimActive extends AAX_inventLocationDimens
             }
 
             if (isSiteDimensionEmpty(originalDimension)
-            || inventParameters.MultiSiteDimensionLink == InventMultiSiteDimensionLink::Locked
-            || (_forceDefaultDimensionChanges && inventParameters.MultiSiteDimensionLink == InventMultiSiteDimensionLink::Active))
+            || inventParameters.AAX_InventLocationDimensionLink == InventMultiSiteDimensionLink::Locked
+            || (_forceDefaultDimensionChanges && inventParameters.AAX_InventLocationDimensionLink == InventMultiSiteDimensionLink::Active))
             {
-                siteDimension = InventSite::find(storageDimTable.(inventLocationIdFieldId)).DefaultDimension;
+                siteDimension = InventLocation::find(storageDimTable.(inventLocationIdFieldId)).AAX_DefaultDimension;
 
                 resultDimension = LedgerDimensionDefaultFacade::serviceReplaceAttributeValue(originalDimension, siteDimension, InventParameters.AAX_LocationDimensionAttribute);
 

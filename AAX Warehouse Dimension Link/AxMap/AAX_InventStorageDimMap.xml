@@ -69,14 +69,24 @@ public class AAX_InventStorageDimMap extends InventStorageDimMap
 			<Method>
 				<Name>initFromInventLocation</Name>
 				<Source><![CDATA[
+    /// <summary>
+    /// Re-links the warehouse dimension after a record was initialised from a warehouse.
+    /// </summary>
+    /// <param name = "_inventLocation">The warehouse the record was initialised from.</param>
+    /// <remarks>
+    /// The standard method this one follows takes the site of the warehouse and nothing else, and its
+    /// callers rely on that: <c>InventDim.initFromInventLocationAndDefault</c> calls it when only the
+    /// site was asked for, and sets the warehouse itself when the warehouse was asked for as well.
+    /// So this method must not write the warehouse. It used to, which forced the warehouse into
+    /// inventory dimensions that deliberately left it out - the same fault as issue 13, on another
+    /// path.
+    /// </remarks>
     public void initFromInventLocation(InventLocation  _inventLocation)
     {
         if (!_inventLocation.RecId)
         {
             return; // Nothing to initialize
         }
-
-        this.InventLocationId  = _inventLocation.InventLocationId;
 
         if (FormDataUtil::isFormDataSource(this))
         {
@@ -129,14 +139,14 @@ public class AAX_InventStorageDimMap extends InventStorageDimMap
          
         switch (_fieldId)
         {
-            case fieldNum(InventStorageDimMap,InventSiteId):
+            case fieldNum(AAX_InventStorageDimMap,InventSiteId):
                 if (this.InventLocationId && !this.InventSiteId) // No site. Hence default site might be applicable
                 {
                     this.AAX_InventStorageDimMap::modifiedInventLocationFromParent(null);
                 }
                 break;
 
-            case fieldNum(InventStorageDimMap,InventLocationId):
+            case fieldNum(AAX_InventStorageDimMap,InventLocationId):
                 if (this.InventLocationId
                     && this.InventSiteId != InventLocation::find(this.InventLocationId).InventSiteId)
                 {

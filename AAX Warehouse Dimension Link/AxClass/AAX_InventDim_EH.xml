@@ -121,12 +121,23 @@ class AAX_InventDim_EH
 				<Name>InventDim_Post_initFromInventLocation</Name>
 				<Source><![CDATA[
     /// <summary>
-    ///
+    /// Re-links the warehouse dimension of the parent record when inventory dimensions on a form are
+    /// initialised from a warehouse.
     /// </summary>
-    /// <param name="args"></param>
+    /// <param name="args">The pre/post event arguments.</param>
+    /// <remarks>
+    /// Standard takes the site of the warehouse and nothing else, and the handler leaves it at that:
+    /// it never writes the warehouse. A company without the link has nothing to re-link, so the
+    /// handler steps aside there.
+    /// </remarks>
     [PostHandlerFor(tableStr(InventDim), tableMethodStr(InventDim, initFromInventLocation))]
     public static void InventDim_Post_initFromInventLocation(XppPrePostArgs args)
     {
+        if (InventParameters::find().AAX_isLocationDimensionLinkInactive())
+        {
+            return;
+        }
+
         InventDim InventDim = args.getThis();
 
         InventLocation  inventLocation = args.getArg(identifierStr(_inventLocation));

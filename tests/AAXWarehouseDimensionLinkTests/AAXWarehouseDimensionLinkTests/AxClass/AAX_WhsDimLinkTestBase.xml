@@ -1,0 +1,571 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkTestBase</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Shared plumbing for the warehouse dimension link tests.
+/// </summary>
+/// <remarks>
+/// The tests run against the companies of the environment rather than against data they build
+/// themselves: USMF has the warehouse dimension link configured and USSI does not. A derived class
+/// names its company with <c>SysTestCaseDataDependency</c> and calls <c>requireLinkConfigured</c> or
+/// <c>requireLinkNotConfigured</c> from <c>setUp</c>, so a company in the wrong state fails every
+/// test with one clear message instead of a scatter of unrelated assertions.
+///
+/// Nothing is persisted. Every test runs in the rolled back transaction of the test framework, and
+/// that includes the link state changes made by <c>setLinkState</c>.
+///
+/// Only <c>SysTestCase</c> is used, with no acceptance test library and no form adaptors, so the
+/// package deploys to an environment that carries nothing but the application.
+/// </remarks>
+public abstract class AAX_WhsDimLinkTestBase extends SysTestCase
+{
+    protected RefRecId       linkAttribute;
+    protected InventLocation warehouseA;
+    protected InventLocation warehouseB;
+    protected InventLocation warehouseOtherSite;
+    protected boolean        overrideExpected;
+
+    protected const InventSiteId     UnknownSite      = 'AAX#';
+    protected const InventLocationId UnknownWarehouse = 'AAX#NONE';
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Reads the linked attribute of the company and picks the warehouses the tests work with.
+    /// </summary>
+    public void setUp()
+    {
+        super();
+
+        linkAttribute = InventParameters::find().AAX_LocationDimensionAttribute;
+
+        this.pickWarehouses();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>pickWarehouses</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Picks the warehouses from the data of the company, in warehouse order so every run uses the
+    /// same ones.
+    /// </summary>
+    /// <remarks>
+    /// <c>warehouseA</c> is the first standard warehouse, <c>warehouseB</c> the next one in the same
+    /// site, and <c>warehouseOtherSite</c> the first one in any other site. A company with a single
+    /// warehouse, as USSI has, leaves the last two empty.
+    /// </remarks>
+    private void pickWarehouses()
+    {
+        InventLocation candidate;
+
+        warehouseA.clear();
+        warehouseB.clear();
+        warehouseOtherSite.clear();
+
+        while select candidate
+            order by candidate.InventLocationId
+            where candidate.InventLocationType == InventLocationType::Standard
+               && candidate.WHSEnabled         == NoYes::No
+               && candidate.InventSiteId       != ''
+        {
+            if (!warehouseA.RecId)
+            {
+                warehouseA.data(candidate);
+            }
+            else if (!warehouseB.RecId && candidate.InventSiteId == warehouseA.InventSiteId)
+            {
+                warehouseB.data(candidate);
+            }
+            else if (!warehouseOtherSite.RecId && candidate.InventSiteId != warehouseA.InventSiteId)
+            {
+                warehouseOtherSite.data(candidate);
+            }
+
+            if (warehouseA.RecId && warehouseB.RecId && warehouseOtherSite.RecId)
+            {
+                break;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>requireLinkConfigured</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fails the test unless the company has the warehouse dimension link configured and the data
+    /// the positive tests need.
+    /// </summary>
+    protected void requireLinkConfigured()
+    {
+        InventParameters parameters = InventParameters::find();
+
+        overrideExpected = true;
+
+        this.assertTrue(
+            parameters.AAX_LocationDimensionAttribute != 0 && !parameters.AAX_isLocationDimensionLinkInactive(),
+            strFmt('Company %1 must have the warehouse dimension link configured for these tests: a warehouse dimension selected in the inventory parameters and the link activated or locked. It has dimension attribute %2 and link state %3.',
+                   curExt(),
+                   parameters.AAX_LocationDimensionAttribute,
+                   parameters.AAX_InventLocationDimensionLink));
+
+        this.assertTrue(
+            warehouseA.RecId != 0 && warehouseB.RecId != 0 && warehouseOtherSite.RecId != 0,
+            strFmt('Company %1 needs two standard warehouses in one site and a third in another site.', curExt()));
+
+        this.assertTrue(
+            warehouseA.AAX_dimensionAttributeValue() != 0
+                && warehouseB.AAX_dimensionAttributeValue() != 0
+                && warehouseOtherSite.AAX_dimensionAttributeValue() != 0,
+            strFmt('Warehouses %1, %2 and %3 of company %4 must each carry a value for the linked dimension. Run the update of the warehouse dimensions.',
+                   warehouseA.InventLocationId,
+                   warehouseB.InventLocationId,
+                   warehouseOtherSite.InventLocationId,
+                   curExt()));
+
+        this.assertTrue(
+            warehouseA.AAX_dimensionAttributeValue() != warehouseB.AAX_dimensionAttributeValue(),
+            strFmt('Warehouses %1 and %2 must carry different values for the linked dimension, or a test cannot tell them apart.',
+                   warehouseA.InventLocationId,
+                   warehouseB.InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>requireLinkNotConfigured</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Fails the test unless the company has the warehouse dimension link switched off.
+    /// </summary>
+    protected void requireLinkNotConfigured()
+    {
+        InventParameters parameters = InventParameters::find();
+
+        overrideExpected = false;
+
+        this.assertTrue(
+            parameters.AAX_isLocationDimensionLinkInactive(),
+            strFmt('Company %1 must not have the warehouse dimension link active for these tests. It has link state %2.',
+                   curExt(),
+                   parameters.AAX_InventLocationDimensionLink));
+
+        this.assertTrue(
+            warehouseA.RecId != 0,
+            strFmt('Company %1 needs at least one standard warehouse.', curExt()));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>setLinkState</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Puts the link of the company into a state for the rest of the test.
+    /// </summary>
+    /// <param name = "_state">The state to test under.</param>
+    /// <remarks>
+    /// A company is in one state at a time, and the active and the locked state behave differently,
+    /// so a test that depends on the state sets it rather than assuming it. The change is part of the
+    /// test transaction and is rolled back with it.
+    /// </remarks>
+    protected void setLinkState(InventMultiSiteDimensionLink _state)
+    {
+        InventParameters parameters;
+
+        ttsbegin;
+
+        parameters = InventParameters::find(true);
+
+        if (parameters.AAX_InventLocationDimensionLink != _state)
+        {
+            parameters.AAX_InventLocationDimensionLink = _state;
+            parameters.doUpdate();
+        }
+
+        ttscommit;
+
+        this.assertTrue(
+            InventParameters::find().AAX_InventLocationDimensionLink == _state,
+            strFmt('The link state could not be set to %1 for the test.', _state));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Reads the value a default dimension carries for the linked attribute.
+    /// </summary>
+    /// <param name = "_dimension">The default dimension to read.</param>
+    /// <returns>The dimension attribute value, or zero when the dimension carries none.</returns>
+    protected RefRecId linkedValue(DimensionDefault _dimension)
+    {
+        if (!linkAttribute || !_dimension)
+        {
+            return 0;
+        }
+
+        return DimensionAttributeValueSetStorage::find(_dimension).getValueByDimensionAttribute(linkAttribute);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkedText</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Describes the value a default dimension carries for the linked attribute, for messages.
+    /// </summary>
+    /// <param name = "_dimension">The default dimension to describe.</param>
+    /// <returns>The display value, or a placeholder when the dimension carries none.</returns>
+    protected str linkedText(DimensionDefault _dimension)
+    {
+        RefRecId value = this.linkedValue(_dimension);
+
+        if (!value)
+        {
+            return '<none>';
+        }
+
+        return DimensionAttributeValue::find(value).getValue();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>assertLinkedTo</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asserts that a default dimension carries the linked value of a warehouse.
+    /// </summary>
+    /// <param name = "_warehouse">The warehouse whose value is expected.</param>
+    /// <param name = "_dimension">The default dimension to check.</param>
+    /// <param name = "_what">What the dimension belongs to, for the failure message.</param>
+    protected void assertLinkedTo(InventLocation _warehouse, DimensionDefault _dimension, str _what)
+    {
+        RefRecId expected = _warehouse.AAX_dimensionAttributeValue();
+
+        this.assertTrue(expected != 0, strFmt('Warehouse %1 carries no value for the linked dimension.', _warehouse.InventLocationId));
+
+        this.assertTrue(
+            this.linkedValue(_dimension) == expected,
+            strFmt('%1 should carry the linked dimension of warehouse %2 (%3) but carries %4.',
+                   _what,
+                   _warehouse.InventLocationId,
+                   DimensionAttributeValue::find(expected).getValue(),
+                   this.linkedText(_dimension)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>assertDimensionUntouched</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asserts that a default dimension is the very dimension it was before.
+    /// </summary>
+    /// <param name = "_before">The default dimension before the action.</param>
+    /// <param name = "_after">The default dimension after the action.</param>
+    /// <param name = "_what">What the dimension belongs to, for the failure message.</param>
+    protected void assertDimensionUntouched(DimensionDefault _before, DimensionDefault _after, str _what)
+    {
+        this.assertTrue(
+            this.withoutSiteDimension(_before) == this.withoutSiteDimension(_after),
+            strFmt('%1 should keep its financial dimensions when the link is not in play, but they changed from %2 to %3.',
+                   _what,
+                   _before,
+                   _after));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>withoutSiteDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Takes the value of the standard site dimension link out of a default dimension.
+    /// </summary>
+    /// <param name = "_dimension">The default dimension.</param>
+    /// <returns>The default dimension without the site linked attribute.</returns>
+    /// <remarks>
+    /// The standard site dimension link runs in the same places as the warehouse link. When a company
+    /// has it active, setting a site changes the dimension through no doing of this model, so it is
+    /// left out of the comparison that proves the warehouse link stayed out of the way.
+    /// </remarks>
+    protected DimensionDefault withoutSiteDimension(DimensionDefault _dimension)
+    {
+        InventParameters parameters = InventParameters::find();
+
+        if (!_dimension || !parameters.SiteDimensionAttribute || parameters.isMultiSiteDimensionLinkInactive())
+        {
+            return _dimension;
+        }
+
+        DimensionAttributeValueSetStorage storage = DimensionAttributeValueSetStorage::find(_dimension);
+
+        storage.removeDimensionAttribute(parameters.SiteDimensionAttribute);
+
+        return storage.save();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>assertOutcome</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Asserts the outcome the company calls for after something that could override a dimension.
+    /// </summary>
+    /// <param name = "_warehouse">The warehouse the record ended up with.</param>
+    /// <param name = "_before">The default dimension before the action.</param>
+    /// <param name = "_after">The default dimension after the action.</param>
+    /// <param name = "_what">What the dimension belongs to, for the failure message.</param>
+    /// <remarks>
+    /// This is what lets one scenario serve as the positive and the negative test. In a company with
+    /// the link configured the record must carry the dimension of its warehouse; in a company without
+    /// it the record must keep exactly the dimensions it had. The expectation comes from the guard the
+    /// test class called in <c>setUp</c>, never from reading the parameters at the time of the
+    /// assertion, so a company in the wrong state cannot make a test pass by accident.
+    /// </remarks>
+    protected void assertOutcome(InventLocation _warehouse, DimensionDefault _before, DimensionDefault _after, str _what)
+    {
+        if (overrideExpected)
+        {
+            this.assertLinkedTo(_warehouse, _after, _what);
+        }
+        else
+        {
+            this.assertDimensionUntouched(_before, _after, _what);
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>startingDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gives the financial dimensions a record starts a scenario with.
+    /// </summary>
+    /// <returns>A default dimension that an override would have to change.</returns>
+    /// <remarks>
+    /// In a configured company the record starts with the value of the second warehouse, so a test
+    /// only passes when the value is really replaced rather than merely filled in. In a company
+    /// without the link it starts with some other dimension, which must come through untouched.
+    /// </remarks>
+    protected DimensionDefault startingDimension()
+    {
+        if (overrideExpected)
+        {
+            return this.dimensionLinkedTo(warehouseB);
+        }
+
+        return this.otherDimension();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionLinkedTo</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds a default dimension that carries the linked value of a warehouse and nothing else.
+    /// </summary>
+    /// <param name = "_warehouse">The warehouse whose value to carry.</param>
+    /// <returns>The default dimension.</returns>
+    protected DimensionDefault dimensionLinkedTo(InventLocation _warehouse)
+    {
+        return LedgerDimensionDefaultFacade::serviceReplaceAttributeValue(0, _warehouse.AAX_DefaultDimension, linkAttribute);
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>otherDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a default dimension of the company that says nothing about the linked attribute.
+    /// </summary>
+    /// <returns>A default dimension holding some other financial dimension, or zero when none is in use.</returns>
+    /// <remarks>
+    /// The customers of the company are tried first, then its vendors, then any dimension set at all,
+    /// since a services company may give neither a dimension. A test that needs a dimension to
+    /// survive an override uses this as the dimension that must survive.
+    /// </remarks>
+    protected DimensionDefault otherDimension()
+    {
+        CustTable                  custTable;
+        VendTable                  vendTable;
+        DimensionAttributeValueSet valueSet;
+        int                        tried;
+
+        while select DefaultDimension from custTable
+            order by custTable.AccountNum
+            where custTable.DefaultDimension != 0
+        {
+            if (!this.linkedValue(custTable.DefaultDimension))
+            {
+                return custTable.DefaultDimension;
+            }
+        }
+
+        while select DefaultDimension from vendTable
+            order by vendTable.AccountNum
+            where vendTable.DefaultDimension != 0
+        {
+            if (!this.linkedValue(vendTable.DefaultDimension))
+            {
+                return vendTable.DefaultDimension;
+            }
+        }
+
+        while select RecId from valueSet
+            order by valueSet.RecId
+        {
+            if (!this.linkedValue(valueSet.RecId))
+            {
+                return valueSet.RecId;
+            }
+
+            tried++;
+
+            if (tried > 200)
+            {
+                break;
+            }
+        }
+
+        return 0;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>inventDimFor</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds inventory dimensions for a site and a warehouse without saving them.
+    /// </summary>
+    /// <param name = "_inventSiteId">The site.</param>
+    /// <param name = "_inventLocationId">The warehouse; optional.</param>
+    /// <returns>An inventory dimension buffer that is not in the database.</returns>
+    protected InventDim inventDimFor(InventSiteId _inventSiteId, InventLocationId _inventLocationId = '')
+    {
+        InventDim inventDim;
+
+        inventDim.InventSiteId     = _inventSiteId;
+        inventDim.InventLocationId = _inventLocationId;
+
+        return inventDim;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>anyCustomer</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a customer of the company.
+    /// </summary>
+    /// <returns>The first customer by account number that is not on hold and not another company of the group.</returns>
+    /// <remarks>
+    /// An intercompany customer would turn a sales order into an intercompany chain, which needs the
+    /// item to exist in the other company and has nothing to do with what is being tested.
+    /// </remarks>
+    protected CustTable anyCustomer()
+    {
+        CustTable                  custTable;
+        InterCompanyTradingPartner tradingPartner;
+
+        select firstonly custTable
+            order by custTable.AccountNum
+            where custTable.Blocked == CustVendorBlocked::No
+            notexists join tradingPartner
+                where tradingPartner.CustomerParty == custTable.Party;
+
+        this.assertTrue(custTable.RecId != 0, strFmt('Company %1 needs a customer that is not on hold.', curExt()));
+
+        return custTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>anyVendor</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a vendor of the company.
+    /// </summary>
+    /// <returns>The first vendor by account number that is not on hold.</returns>
+    protected VendTable anyVendor()
+    {
+        VendTable vendTable;
+
+        select firstonly vendTable
+            order by vendTable.AccountNum
+            where vendTable.Blocked == CustVendorBlocked::No;
+
+        this.assertTrue(vendTable.RecId != 0, strFmt('Company %1 needs a vendor that is not on hold.', curExt()));
+
+        return vendTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>anyItem</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Finds a stocked item of the company.
+    /// </summary>
+    /// <returns>The first item by item number that is an item rather than a service.</returns>
+    protected InventTable anyItem()
+    {
+        InventTable inventTable;
+
+        select firstonly inventTable
+            order by inventTable.ItemId
+            where inventTable.ItemType == ItemType::Item;
+
+        this.assertTrue(inventTable.RecId != 0, strFmt('Company %1 needs an item.', curExt()));
+
+        return inventTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>infologSince</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Collects the messages added to the Infolog since a line, so a failure can name its cause.
+    /// </summary>
+    /// <param name = "_fromLine">The Infolog line to start after.</param>
+    /// <returns>The messages, separated by a bar.</returns>
+    protected str infologSince(int _fromLine)
+    {
+        str text;
+
+        for (int i = _fromLine + 1; i <= infologLine(); i++)
+        {
+            text += (text ? ' | ' : '') + infolog.text(i);
+        }
+
+        return text;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

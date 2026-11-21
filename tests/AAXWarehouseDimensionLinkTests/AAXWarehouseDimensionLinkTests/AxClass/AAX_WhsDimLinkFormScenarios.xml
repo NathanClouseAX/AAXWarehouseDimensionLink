@@ -1,0 +1,208 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkFormScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The scenarios for what a user sees: the overrides that only happen when the record is the data
+/// source of a form.
+/// </summary>
+/// <remarks>
+/// Like the standard site logic it mirrors, the model re-links a record from <c>modifiedField</c>
+/// only when the buffer belongs to a form; code that works on plain buffers goes through the
+/// document classes or the site methods instead. So changing the warehouse on a plain buffer proves
+/// nothing about the screen, and these scenarios give the model a real form data source to work on.
+///
+/// The standard form is initialised but never shown, and its data source is used as it stands: no
+/// record is created, read or saved, so the tests depend on no form adaptor and no particular record.
+/// </remarks>
+public abstract class AAX_WhsDimLinkFormScenarios extends AAX_WhsDimLinkTestBase
+{
+    protected FormRun formRun;
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>tearDown</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Closes the form of the scenario.
+    /// </summary>
+    public void tearDown()
+    {
+        if (formRun)
+        {
+            formRun.close();
+            formRun = null;
+        }
+
+        super();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>openForm</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialises a standard form without showing it.
+    /// </summary>
+    /// <param name = "_formName">The name of the form.</param>
+    protected void openForm(str _formName)
+    {
+        Args args = new Args(_formName);
+
+        formRun = classFactory.formRunClass(args);
+        formRun.init();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>bufferOf</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the buffer of a data source of the open form.
+    /// </summary>
+    /// <param name = "_dataSourceName">The name of the data source.</param>
+    /// <returns>The buffer.</returns>
+    protected Common bufferOf(str _dataSourceName)
+    {
+        FormDataSource formDataSource = formRun.dataSource(_dataSourceName);
+
+        this.assertTrue(formDataSource != null, strFmt('Form %1 has no data source %2.', formRun.name(), _dataSourceName));
+
+        Common record = formDataSource.cursor();
+
+        this.assertTrue(FormDataUtil::isFormDataSource(record), 'The scenario needs the buffer of a form data source.');
+
+        return record;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runFormHeaderWarehouseModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changes the warehouse of a record on a form and asserts what happens to its dimensions.
+    /// </summary>
+    /// <param name = "_formName">The form.</param>
+    /// <param name = "_dataSourceName">The data source of the record.</param>
+    /// <param name = "_siteField">The site field of the table.</param>
+    /// <param name = "_warehouseField">The warehouse field of the table.</param>
+    protected void runFormHeaderWarehouseModified(str _formName, str _dataSourceName, FieldId _siteField, FieldId _warehouseField)
+    {
+        this.openForm(_formName);
+
+        Common              record = this.bufferOf(_dataSourceName);
+        DimensionDefaultMap dimensionDefaultMap = record;
+        DimensionDefault    before = this.startingDimension();
+
+        record.(_siteField)                  = warehouseA.InventSiteId;
+        record.(_warehouseField)             = warehouseA.InventLocationId;
+        dimensionDefaultMap.DefaultDimension = before;
+
+        record.modifiedField(_warehouseField);
+
+        this.assertOutcome(warehouseA, before, dimensionDefaultMap.DefaultDimension, strFmt('The %1 on the form', _dataSourceName));
+        this.assertEquals(warehouseA.InventLocationId, record.(_warehouseField), 'The warehouse that was entered must not be overridden.');
+        this.assertEquals(warehouseA.InventSiteId, record.(_siteField), 'The site of the record must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runFormHeaderSiteModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changes the site of a record on a form to the site of its warehouse and asserts what happens
+    /// to its dimensions.
+    /// </summary>
+    /// <param name = "_formName">The form.</param>
+    /// <param name = "_dataSourceName">The data source of the record.</param>
+    /// <param name = "_siteField">The site field of the table.</param>
+    /// <param name = "_warehouseField">The warehouse field of the table.</param>
+    protected void runFormHeaderSiteModified(str _formName, str _dataSourceName, FieldId _siteField, FieldId _warehouseField)
+    {
+        this.openForm(_formName);
+
+        Common              record = this.bufferOf(_dataSourceName);
+        DimensionDefaultMap dimensionDefaultMap = record;
+        DimensionDefault    before = this.startingDimension();
+
+        record.(_siteField)                  = warehouseA.InventSiteId;
+        record.(_warehouseField)             = warehouseA.InventLocationId;
+        dimensionDefaultMap.DefaultDimension = before;
+
+        record.modifiedField(_siteField);
+
+        this.assertOutcome(warehouseA, before, dimensionDefaultMap.DefaultDimension, strFmt('The %1 on the form', _dataSourceName));
+        this.assertEquals(warehouseA.InventLocationId, record.(_warehouseField), 'A warehouse that belongs to the site must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runFormLineWarehouseModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changes the warehouse in the inventory dimensions of a line on a form and asserts what
+    /// happens to the dimensions of the line.
+    /// </summary>
+    /// <param name = "_formName">The form.</param>
+    /// <param name = "_lineDataSourceName">The data source of the line.</param>
+    /// <param name = "_inventDimDataSourceName">The data source of its inventory dimensions; optional.</param>
+    protected void runFormLineWarehouseModified(str _formName, str _lineDataSourceName, str _inventDimDataSourceName = tableStr(InventDim))
+    {
+        this.openForm(_formName);
+
+        Common              line = this.bufferOf(_lineDataSourceName);
+        InventDim           inventDim = this.bufferOf(_inventDimDataSourceName);
+        DimensionDefaultMap dimensionDefaultMap = line;
+        DimensionDefault    before = this.startingDimension();
+
+        dimensionDefaultMap.DefaultDimension = before;
+        inventDim.InventSiteId               = warehouseA.InventSiteId;
+        inventDim.InventLocationId           = warehouseA.InventLocationId;
+
+        inventDim.modifiedField(fieldNum(InventDim, InventLocationId));
+
+        this.assertOutcome(warehouseA, before, dimensionDefaultMap.DefaultDimension, strFmt('The %1 on the form', _lineDataSourceName));
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'The warehouse that was entered must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runFormJournalReceiptDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The receiving dimensions of a transfer journal line are a second inventory dimension data
+    /// source on the transfer journal form. The warehouse entered there is where the goods go, not
+    /// where the line posts from, so it must never drive the dimensions of the line.
+    /// </summary>
+    protected void runFormJournalReceiptDimensions()
+    {
+        this.openForm(formStr(InventJournalTransfer));
+
+        Common              line = this.bufferOf(tableStr(InventJournalTrans));
+        InventDim           inventDim = this.bufferOf(identifierStr(InventDimReceipt));
+        DimensionDefaultMap dimensionDefaultMap = line;
+        DimensionDefault    before = this.startingDimension();
+
+        dimensionDefaultMap.DefaultDimension = before;
+        inventDim.InventSiteId               = warehouseA.InventSiteId;
+        inventDim.InventLocationId           = warehouseA.InventLocationId;
+
+        inventDim.modifiedField(fieldNum(InventDim, InventLocationId));
+
+        this.assertDimensionUntouched(before, dimensionDefaultMap.DefaultDimension, 'The journal line whose receiving warehouse was changed');
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'The warehouse that was entered must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

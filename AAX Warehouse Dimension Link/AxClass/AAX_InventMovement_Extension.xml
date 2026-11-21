@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_InventMovement_Extension</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+[ExtensionOf(classStr(InventMovement))]
+public final class AAX_InventMovement_Extension
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>checkInventSiteDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds the warehouse dimension check to every inventory movement.
+    /// </summary>
+    /// <param name = "_inventDim">The inventory dimensions used by the movement.</param>
+    /// <returns>true if the dimensions are consistent; otherwise, false.</returns>
+    /// <remarks>
+    /// This is the hook that gives the locked state its meaning across sales, purchase, inventory,
+    /// production and transfer postings. Adjustment movements are excluded for the same reason the
+    /// standard check excludes them: they correct an existing transaction and must not be blocked.
+    /// </remarks>
+    public boolean checkInventSiteDimension(InventDim _inventDim)
+    {
+        boolean ret = next checkInventSiteDimension(_inventDim);
+
+        if (ret && !this.adjustmentMovement())
+        {
+            ret = AAX_InventLocationDimensionCheck::newStandard().checkDimensions(
+                _inventDim,
+                this.defaultDimension());
+        }
+
+        return ret;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

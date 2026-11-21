@@ -1,0 +1,239 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkDefaultingTest_USMF</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Positive tests for the document classes and the dimension copy, in a company that has the warehouse
+/// dimension link configured, including how the active and the locked state differ.
+/// </summary>
+[SysTestCaseDataDependency('USMF')]
+public final class AAX_WhsDimLinkDefaultingTest_USMF extends AAX_WhsDimLinkDefaultingScenarios
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase order built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxPurchaseOrderDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axSalesOrder_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales order built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axSalesOrder_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxSalesOrderDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotation_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales quotation built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotation_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxQuotationDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_DimensionGetter_HandsBackTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The purchase order class hands back dimensions that carry the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_DimensionGetter_HandsBackTheWarehouseDimension()
+    {
+        this.runAxPurchaseOrderDimensionGetter();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotation_DimensionGetter_HandsBackTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The quotation class hands back dimensions that carry the dimension of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotation_DimensionGetter_HandsBackTheWarehouseDimension()
+    {
+        this.runAxQuotationDimensionGetter();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axSalesLine_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A sales line built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axSalesLine_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxSalesLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseLine_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A purchase line built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseLine_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxPurchaseLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axQuotationLine_Defaulting_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A quotation line built through its document class takes the dimension of its warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axQuotationLine_Defaulting_TakesTheWarehouseDimension()
+    {
+        this.runAxQuotationLineDefaulting();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_SourceWithoutWarehouseValue_KeepsTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Copying dimensions onto a sales order does not wipe the warehouse dimension it carries.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_SourceWithoutWarehouseValue_KeepsTheWarehouseDimension()
+    {
+        this.runDimensionCopyKeepsWarehouseDimensionOfTheOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_PurchaseOrder_KeepsTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Copying dimensions onto a purchase order does not wipe the warehouse dimension it carries.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_PurchaseOrder_KeepsTheWarehouseDimension()
+    {
+        this.runDimensionCopyFromPurchaseOrder();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_ActiveLinkWithEnteredDimension_KeepsTheDimensionEntered</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// An active link fills in a missing dimension but does not override one that was entered.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_ActiveLinkWithEnteredDimension_KeepsTheDimensionEntered()
+    {
+        DimensionDefault after = this.runAxPurchaseOrderWithEnteredDimension(InventMultiSiteDimensionLink::Active);
+
+        this.assertLinkedTo(warehouseB, after, 'The purchase order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>axPurchaseOrder_LockedLinkWithEnteredDimension_TakesTheWarehouseDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A locked link overrides a dimension that was entered with that of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void axPurchaseOrder_LockedLinkWithEnteredDimension_TakesTheWarehouseDimension()
+    {
+        DimensionDefault after = this.runAxPurchaseOrderWithEnteredDimension(InventMultiSiteDimensionLink::Locked);
+
+        this.assertLinkedTo(warehouseA, after, 'The purchase order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_ActiveLinkSourceCarriesAnotherWarehouse_SourceWins</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Under an active link, dimensions that are copied in with a warehouse value of their own
+    /// replace the value on the order.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_ActiveLinkSourceCarriesAnotherWarehouse_SourceWins()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        DimensionDefault copied = this.copyOntoSalesOrder(this.dimensionLinkedTo(warehouseA), this.dimensionLinkedTo(warehouseB));
+
+        this.assertLinkedTo(warehouseB, copied, 'The copied dimensions');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>dimensionCopy_LockedLinkSourceCarriesAnotherWarehouse_OrderWins</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Under a locked link, the warehouse dimension of the order survives whatever is copied in.
+    /// </summary>
+    [SysTestMethod]
+    public void dimensionCopy_LockedLinkSourceCarriesAnotherWarehouse_OrderWins()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        DimensionDefault copied = this.copyOntoSalesOrder(this.dimensionLinkedTo(warehouseA), this.dimensionLinkedTo(warehouseB));
+
+        this.assertLinkedTo(warehouseA, copied, 'The copied dimensions');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

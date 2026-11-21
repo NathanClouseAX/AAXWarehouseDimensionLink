@@ -1,7 +1,7 @@
 ﻿
 Microsoft Visual Studio Solution File, Format Version 12.00
-# Visual Studio 14
-VisualStudioVersion = 14.0.25420.1
+# Visual Studio Version 17
+VisualStudioVersion = 17.14.36811.4
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FC65038C-1B2F-41E1-A629-BED71D161FFF}") = "AAX_InventLocationDimLink (USR) [AAX Warehouse Dimension Link]", "AAX_InventLocationDimLink\AAX_InventLocationDimLink.rnrproj", "{3ECB28AA-7E32-47D4-98A3-F68DEA25F56D}"
 EndProject
@@ -16,13 +16,7 @@ Global
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
 	EndGlobalSection
-	GlobalSection(TeamFoundationVersionControl) = preSolution
-		SccNumberOfProjects = 2
-		SccEnterpriseProvider = {4CA58AB2-18FA-4F8D-95D4-32DDF27D184C}
-		SccTeamFoundationServer = https://nathanclouse.visualstudio.com/
-		SccLocalPath0 = .
-		SccProjectUniqueName1 = AAX_InventLocationDimLink\\AAX_InventLocationDimLink.rnrproj
-		SccProjectName1 = AAX_InventLocationDimLink
-		SccLocalPath1 = AAX_InventLocationDimLink
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {7D89B412-B686-49C0-95FB-F6B2E7B23EBD}
 	EndGlobalSection
 EndGlobal

@@ -97,9 +97,12 @@ abstract class AAX_InventLocationDimensionLink
                 break;
         }
 
-        if(inventLocationIdFieldId == 0)
+        // Only a table the link is about to be used for needs a warehouse to read. A table the link
+        // does not cover falls through to the implementation that does nothing, and must do so
+        // quietly: several of them call their warehouse something else.
+        if (useLocationLink && inventLocationIdFieldId == 0)
         {
-            Info(strFmt("no field match for %", tableId2Name(_storageDimTable.TableId)));
+            info(strFmt("no field match for %1", tableId2Name(_storageDimTable.TableId)));
         }
 
         switch (_financialDimensionTable.TableId)

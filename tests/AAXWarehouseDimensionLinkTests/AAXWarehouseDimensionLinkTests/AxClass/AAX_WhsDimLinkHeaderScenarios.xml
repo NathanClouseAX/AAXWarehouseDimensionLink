@@ -1,0 +1,631 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkHeaderScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The scenarios for document headers and master data: every place outside a form where the model
+/// reacts to the site or the warehouse of a record that carries its own warehouse field.
+/// </summary>
+/// <remarks>
+/// Each scenario is written once and run in both companies. <c>assertOutcome</c> turns it into the
+/// positive test in the company that has the link configured and into the negative test in the one
+/// that does not. The rules on the warehouse itself - a warehouse must belong to the site of the
+/// record, and is cleared when the site moves away from it - hold in every company, because they
+/// mirror what the standard application does for the site, so those scenarios assert the same thing
+/// in both.
+///
+/// The records are buffers that are never inserted. The model hangs its logic on the modified,
+/// default and validate methods, which do not need a saved record.
+/// </remarks>
+public abstract class AAX_WhsDimLinkHeaderScenarios extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>runSalesOrderSiteFromParent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesTable.modifiedInventSiteFromParent</c> is wrapped to link the order to its warehouse.
+    /// </summary>
+    protected void runSalesOrderSiteFromParent()
+    {
+        SalesTable       salesTable;
+        DimensionDefault before = this.startingDimension();
+
+        salesTable.InventSiteId     = warehouseA.InventSiteId;
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+        salesTable.DefaultDimension = before;
+
+        salesTable.modifiedInventSiteFromParent();
+
+        this.assertOutcome(warehouseA, before, salesTable.DefaultDimension, 'The sales order');
+        this.assertEquals(warehouseA.InventLocationId, salesTable.InventLocationId, 'The warehouse of the sales order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runSalesOrderSetInventSiteId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesTable.setInventSiteId</c> is how code outside a form gives an order its site.
+    /// </summary>
+    protected void runSalesOrderSetInventSiteId()
+    {
+        SalesTable       salesTable;
+        DimensionDefault before = this.startingDimension();
+
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+        salesTable.DefaultDimension = before;
+
+        salesTable.setInventSiteId(warehouseA.InventSiteId);
+
+        this.assertOutcome(warehouseA, before, salesTable.DefaultDimension, 'The sales order');
+        this.assertEquals(warehouseA.InventLocationId, salesTable.InventLocationId, 'The warehouse of the sales order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runSalesOrderSiteModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesTableType.modifiedField</c> is wrapped for the site, which re-links the order.
+    /// </summary>
+    protected void runSalesOrderSiteModified()
+    {
+        SalesTable       salesTable;
+        DimensionDefault before = this.startingDimension();
+
+        salesTable.InventSiteId     = warehouseA.InventSiteId;
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+        salesTable.DefaultDimension = before;
+
+        salesTable.modifiedField(fieldNum(SalesTable, InventSiteId));
+
+        this.assertOutcome(warehouseA, before, salesTable.DefaultDimension, 'The sales order');
+        this.assertEquals(warehouseA.InventLocationId, salesTable.InventLocationId, 'A warehouse that belongs to the site must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runSalesOrderWarehouseModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesTableType.modifiedField</c> is wrapped for the warehouse too. Outside a form it must
+    /// leave the warehouse that was entered exactly as it is.
+    /// </summary>
+    protected void runSalesOrderWarehouseModified()
+    {
+        SalesTable salesTable;
+
+        salesTable.InventSiteId     = warehouseA.InventSiteId;
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+
+        salesTable.modifiedField(fieldNum(SalesTable, InventLocationId));
+
+        this.assertEquals(warehouseA.InventLocationId, salesTable.InventLocationId, 'The warehouse that was entered must not be overridden.');
+        this.assertEquals(warehouseA.InventSiteId, salesTable.InventSiteId, 'The site of the order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPurchaseOrderSiteFromParent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>PurchTable.modifiedInventSiteFromParent</c> is wrapped to link the order to its warehouse.
+    /// </summary>
+    protected void runPurchaseOrderSiteFromParent()
+    {
+        PurchTable       purchTable;
+        DimensionDefault before = this.startingDimension();
+
+        purchTable.InventSiteId     = warehouseA.InventSiteId;
+        purchTable.InventLocationId = warehouseA.InventLocationId;
+        purchTable.DefaultDimension = before;
+
+        purchTable.modifiedInventSiteFromParent();
+
+        this.assertOutcome(warehouseA, before, purchTable.DefaultDimension, 'The purchase order');
+        this.assertEquals(warehouseA.InventLocationId, purchTable.InventLocationId, 'The warehouse of the purchase order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPurchaseOrderSetInventSiteId</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>PurchTable.setInventSiteId</c> is how code outside a form gives an order its site.
+    /// </summary>
+    protected void runPurchaseOrderSetInventSiteId()
+    {
+        PurchTable       purchTable;
+        DimensionDefault before = this.startingDimension();
+
+        purchTable.InventLocationId = warehouseA.InventLocationId;
+        purchTable.DefaultDimension = before;
+
+        purchTable.setInventSiteId(warehouseA.InventSiteId);
+
+        this.assertOutcome(warehouseA, before, purchTable.DefaultDimension, 'The purchase order');
+        this.assertEquals(warehouseA.InventLocationId, purchTable.InventLocationId, 'The warehouse of the purchase order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPurchaseOrderSiteModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>PurchTable.modifiedFieldWithUserInput</c> is wrapped for the site, which re-links the order.
+    /// </summary>
+    protected void runPurchaseOrderSiteModified()
+    {
+        PurchTable       purchTable;
+        DimensionDefault before = this.startingDimension();
+
+        purchTable.InventSiteId     = warehouseA.InventSiteId;
+        purchTable.InventLocationId = warehouseA.InventLocationId;
+        purchTable.DefaultDimension = before;
+
+        purchTable.modifiedField(fieldNum(PurchTable, InventSiteId));
+
+        this.assertOutcome(warehouseA, before, purchTable.DefaultDimension, 'The purchase order');
+        this.assertEquals(warehouseA.InventLocationId, purchTable.InventLocationId, 'A warehouse that belongs to the site must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPurchaseOrderWarehouseModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>PurchTable.modifiedFieldWithUserInput</c> is wrapped for the warehouse too. Outside a form
+    /// it must leave the warehouse that was entered exactly as it is.
+    /// </summary>
+    protected void runPurchaseOrderWarehouseModified()
+    {
+        PurchTable purchTable;
+
+        purchTable.InventSiteId     = warehouseA.InventSiteId;
+        purchTable.InventLocationId = warehouseA.InventLocationId;
+
+        purchTable.modifiedField(fieldNum(PurchTable, InventLocationId));
+
+        this.assertEquals(warehouseA.InventLocationId, purchTable.InventLocationId, 'The warehouse that was entered must not be overridden.');
+        this.assertEquals(warehouseA.InventSiteId, purchTable.InventSiteId, 'The site of the order must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>purchaseOrderFromVendor</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Initialises a purchase order from a vendor that prefers a warehouse.
+    /// </summary>
+    /// <param name = "_inventSiteId">The site the vendor prefers.</param>
+    /// <param name = "_inventLocationId">The warehouse the vendor prefers.</param>
+    /// <returns>The purchase order buffer.</returns>
+    private PurchTable purchaseOrderFromVendor(InventSiteId _inventSiteId, InventLocationId _inventLocationId)
+    {
+        VendTable  vendTable = this.anyVendor();
+        PurchTable purchTable;
+
+        // The vendor is changed in memory only; nothing is written.
+        vendTable.InventSiteId   = _inventSiteId;
+        vendTable.InventLocation = _inventLocationId;
+
+        purchTable.OrderAccount   = vendTable.AccountNum;
+        purchTable.InvoiceAccount = vendTable.AccountNum;
+
+        purchTable.initFromVendTable(vendTable);
+
+        return purchTable;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runPurchaseOrderInitFromVendor</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>PurchTable.initFromVendTable</c> is wrapped: an order that takes its warehouse from the
+    /// vendor is linked to that warehouse.
+    /// </summary>
+    /// <remarks>
+    /// The order has no dimensions of its own to compare against, since they come from the vendor. So
+    /// the negative side is shown by difference: without the link, the dimensions of the order must
+    /// be the same whether or not the vendor names a warehouse.
+    /// </remarks>
+    protected void runPurchaseOrderInitFromVendor()
+    {
+        PurchTable withWarehouse    = this.purchaseOrderFromVendor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        PurchTable withoutWarehouse = this.purchaseOrderFromVendor(warehouseA.InventSiteId, '');
+
+        this.assertEquals(warehouseA.InventLocationId, withWarehouse.InventLocationId, 'The order should take the warehouse of the vendor.');
+
+        this.assertOutcome(warehouseA, withoutWarehouse.DefaultDimension, withWarehouse.DefaultDimension, 'The purchase order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runQuotationSiteFromParent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesQuotationTable.modifiedInventSiteFromParent</c> is wrapped to link the quotation.
+    /// </summary>
+    protected void runQuotationSiteFromParent()
+    {
+        SalesQuotationTable salesQuotationTable;
+        DimensionDefault    before = this.startingDimension();
+
+        salesQuotationTable.InventSiteId     = warehouseA.InventSiteId;
+        salesQuotationTable.InventLocationId = warehouseA.InventLocationId;
+        salesQuotationTable.DefaultDimension = before;
+
+        salesQuotationTable.modifiedInventSiteFromParent();
+
+        this.assertOutcome(warehouseA, before, salesQuotationTable.DefaultDimension, 'The sales quotation');
+        this.assertEquals(warehouseA.InventLocationId, salesQuotationTable.InventLocationId, 'The warehouse of the quotation must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runQuotationSiteModified</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>SalesQuotationTable.modifiedField</c> is wrapped for the site, which re-links the quotation.
+    /// </summary>
+    protected void runQuotationSiteModified()
+    {
+        SalesQuotationTable salesQuotationTable;
+        DimensionDefault    before = this.startingDimension();
+
+        salesQuotationTable.InventSiteId     = warehouseA.InventSiteId;
+        salesQuotationTable.InventLocationId = warehouseA.InventLocationId;
+        salesQuotationTable.DefaultDimension = before;
+
+        salesQuotationTable.modifiedField(fieldNum(SalesQuotationTable, InventSiteId));
+
+        this.assertOutcome(warehouseA, before, salesQuotationTable.DefaultDimension, 'The sales quotation');
+        this.assertEquals(warehouseA.InventLocationId, salesQuotationTable.InventLocationId, 'A warehouse that belongs to the site must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>fields</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gives the site field and the warehouse field of a table whose logic the model wraps.
+    /// </summary>
+    /// <param name = "_tableId">The table.</param>
+    /// <param name = "_second">Whether to give the second pair of a table that has two; optional.</param>
+    /// <returns>A container of table id, site field id and warehouse field id.</returns>
+    private container fields(TableId _tableId, boolean _second = false)
+    {
+        switch (_tableId)
+        {
+            case tableNum(SalesTable):                          return [_tableId, fieldNum(SalesTable, InventSiteId), fieldNum(SalesTable, InventLocationId)];
+            case tableNum(SalesQuotationTable):                 return [_tableId, fieldNum(SalesQuotationTable, InventSiteId), fieldNum(SalesQuotationTable, InventLocationId)];
+            case tableNum(PurchTable):                          return [_tableId, fieldNum(PurchTable, InventSiteId), fieldNum(PurchTable, InventLocationId)];
+            case tableNum(PurchRFQCaseTable):                   return [_tableId, fieldNum(PurchRFQCaseTable, InventSiteId), fieldNum(PurchRFQCaseTable, InventLocationId)];
+            case tableNum(PurchRFQTable):                       return [_tableId, fieldNum(PurchRFQTable, InventSiteId), fieldNum(PurchRFQTable, InventLocationId)];
+            case tableNum(VendInvoiceInfoTable):                return [_tableId, fieldNum(VendInvoiceInfoTable, InventSiteId), fieldNum(VendInvoiceInfoTable, InventLocationId)];
+            case tableNum(CustTable):                           return [_tableId, fieldNum(CustTable, InventSiteId), fieldNum(CustTable, InventLocation)];
+            case tableNum(VendTable):                           return [_tableId, fieldNum(VendTable, InventSiteId), fieldNum(VendTable, InventLocation)];
+            case tableNum(SalesBasket):                         return [_tableId, fieldNum(SalesBasket, InventSiteId), fieldNum(SalesBasket, InventLocationId)];
+            case tableNum(SalesQuotationBasket):                return [_tableId, fieldNum(SalesQuotationBasket, InventSiteId), fieldNum(SalesQuotationBasket, InventLocationId)];
+            case tableNum(SalesCreateReleaseOrderTableTmp):     return [_tableId, fieldNum(SalesCreateReleaseOrderTableTmp, InventSiteId), fieldNum(SalesCreateReleaseOrderTableTmp, InventLocationId)];
+            case tableNum(MCRPickingWorkbenchWave):             return [_tableId, fieldNum(MCRPickingWorkbenchWave, InventSiteId), fieldNum(MCRPickingWorkbenchWave, Warehouse)];
+            case tableNum(MCRPickingWorkbenchSession):          return [_tableId, fieldNum(MCRPickingWorkbenchSession, InventSiteId), fieldNum(MCRPickingWorkbenchSession, Warehouse)];
+            case tableNum(MCRPickingWorkbenchProfile):          return [_tableId, fieldNum(MCRPickingWorkbenchProfile, InventSiteId), fieldNum(MCRPickingWorkbenchProfile, Warehouse)];
+            case tableNum(ConsignmentReplenishmentOrderHeader): return [_tableId, fieldNum(ConsignmentReplenishmentOrderHeader, DefaultReceivingSiteId), fieldNum(ConsignmentReplenishmentOrderHeader, DefaultReceivingWarehouseId)];
+            case tableNum(InventFallbackWarehouse):             return [_tableId, fieldNum(InventFallbackWarehouse, InventSiteId), fieldNum(InventFallbackWarehouse, InventLocationId)];
+            case tableNum(InventJournalTable):                  return [_tableId, fieldNum(InventJournalTable, InventSiteId), fieldNum(InventJournalTable, InventLocationId)];
+            case tableNum(InventDim):                           return [_tableId, fieldNum(InventDim, InventSiteId), fieldNum(InventDim, InventLocationId)];
+
+            case tableNum(MCRInventTransferTable_Staging):
+                if (_second)
+                {
+                    return [_tableId, fieldNum(MCRInventTransferTable_Staging, InventSiteIdTo), fieldNum(MCRInventTransferTable_Staging, InventLocationIdTo)];
+                }
+
+                return [_tableId, fieldNum(MCRInventTransferTable_Staging, InventSiteIdFrom), fieldNum(MCRInventTransferTable_Staging, InventLocationIdFrom)];
+        }
+
+        throw error(strFmt('%1 is not a table of the warehouse rule tests.', tableId2Name(_tableId)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tablesWithWrappedValidation</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists the fields whose warehouse validation the model wraps.
+    /// </summary>
+    /// <returns>A container of field triplets.</returns>
+    private container tablesWithWrappedValidation()
+    {
+        return [
+            this.fields(tableNum(PurchTable)),
+            this.fields(tableNum(PurchRFQCaseTable)),
+            this.fields(tableNum(CustTable)),
+            this.fields(tableNum(VendTable)),
+            this.fields(tableNum(SalesBasket)),
+            this.fields(tableNum(SalesQuotationBasket)),
+            this.fields(tableNum(SalesCreateReleaseOrderTableTmp)),
+            this.fields(tableNum(MCRPickingWorkbenchWave)),
+            this.fields(tableNum(MCRInventTransferTable_Staging)),
+            this.fields(tableNum(MCRInventTransferTable_Staging), true),
+            this.fields(tableNum(ConsignmentReplenishmentOrderHeader)),
+            this.fields(tableNum(InventFallbackWarehouse)),
+            this.fields(tableNum(InventDim))];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tablesWithWrappedSiteChange</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists the fields where the model wraps what happens when the site of a record changes.
+    /// </summary>
+    /// <returns>A container of field triplets.</returns>
+    private container tablesWithWrappedSiteChange()
+    {
+        return [
+            this.fields(tableNum(SalesTable)),
+            this.fields(tableNum(SalesQuotationTable)),
+            this.fields(tableNum(PurchTable)),
+            this.fields(tableNum(PurchRFQCaseTable)),
+            this.fields(tableNum(PurchRFQTable)),
+            this.fields(tableNum(VendInvoiceInfoTable)),
+            this.fields(tableNum(CustTable)),
+            this.fields(tableNum(VendTable)),
+            this.fields(tableNum(SalesBasket)),
+            this.fields(tableNum(SalesQuotationBasket)),
+            this.fields(tableNum(SalesCreateReleaseOrderTableTmp)),
+            this.fields(tableNum(InventJournalTable))];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>tablesWithWrappedWarehouseChange</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists the fields where the model wraps what happens when the warehouse of a record changes.
+    /// </summary>
+    /// <returns>A container of field triplets.</returns>
+    private container tablesWithWrappedWarehouseChange()
+    {
+        return [
+            this.fields(tableNum(SalesTable)),
+            this.fields(tableNum(SalesQuotationTable)),
+            this.fields(tableNum(PurchTable)),
+            this.fields(tableNum(PurchRFQCaseTable)),
+            this.fields(tableNum(PurchRFQTable)),
+            this.fields(tableNum(VendInvoiceInfoTable)),
+            this.fields(tableNum(CustTable)),
+            this.fields(tableNum(VendTable)),
+            this.fields(tableNum(SalesBasket)),
+            this.fields(tableNum(SalesQuotationBasket)),
+            this.fields(tableNum(SalesCreateReleaseOrderTableTmp)),
+            this.fields(tableNum(MCRPickingWorkbenchWave)),
+            this.fields(tableNum(MCRPickingWorkbenchSession)),
+            this.fields(tableNum(MCRPickingWorkbenchProfile)),
+            this.fields(tableNum(MCRInventTransferTable_Staging)),
+            this.fields(tableNum(MCRInventTransferTable_Staging), true),
+            this.fields(tableNum(InventJournalTable)),
+            this.fields(tableNum(InventDim))];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>attempt</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Runs one wrapped method on a fresh buffer of a table and reports what happened.
+    /// </summary>
+    /// <param name = "_fields">A field triplet.</param>
+    /// <param name = "_inventSiteId">The site to give the record.</param>
+    /// <param name = "_action">What to do: validate the warehouse, modify the site, or modify the warehouse.</param>
+    /// <returns>
+    /// accepted or refused for a validation, kept or cleared for a modification, or threw when the
+    /// method raised an error.
+    /// </returns>
+    /// <remarks>
+    /// The error is caught so one table cannot hide the others; the caller lists every table that
+    /// went wrong. A test is not inside a transaction of its own, so the catch works.
+    /// </remarks>
+    private str attempt(container _fields, InventSiteId _inventSiteId, str _action)
+    {
+        TableId   tableId        = conPeek(_fields, 1);
+        FieldId   siteField      = conPeek(_fields, 2);
+        FieldId   warehouseField = conPeek(_fields, 3);
+        DictTable dictTable      = new DictTable(tableId);
+        Common    record         = dictTable.makeRecord();
+        str       outcome;
+
+        record.(siteField)      = _inventSiteId;
+        record.(warehouseField) = warehouseA.InventLocationId;
+
+        try
+        {
+            switch (_action)
+            {
+                case 'validate':
+                    outcome = record.validateField(warehouseField) ? 'accepted' : 'refused';
+                    break;
+
+                case 'modifySite':
+                    record.modifiedField(siteField);
+                    outcome = record.(warehouseField) == warehouseA.InventLocationId ? 'kept' : (record.(warehouseField) == '' ? 'cleared' : 'changed');
+                    break;
+
+                case 'modifyWarehouse':
+                    record.modifiedField(warehouseField);
+                    outcome = record.(warehouseField) == warehouseA.InventLocationId ? 'kept' : (record.(warehouseField) == '' ? 'cleared' : 'changed');
+                    break;
+            }
+        }
+        catch
+        {
+            outcome = 'threw';
+        }
+
+        return outcome;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>assertEveryTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Runs one wrapped method on every table of a list and asserts they all end the same way.
+    /// </summary>
+    /// <param name = "_tables">A container of field triplets.</param>
+    /// <param name = "_inventSiteId">The site to give each record.</param>
+    /// <param name = "_action">What to do; see <c>attempt</c>.</param>
+    /// <param name = "_expected">The outcome every table must have.</param>
+    /// <param name = "_rule">The rule being tested, for the failure message.</param>
+    private void assertEveryTable(container _tables, InventSiteId _inventSiteId, str _action, str _expected, str _rule)
+    {
+        str wrong;
+
+        for (int i = 1; i <= conLen(_tables); i++)
+        {
+            container fields  = conPeek(_tables, i);
+            TableId   tableId = conPeek(fields, 1);
+            str       outcome = this.attempt(fields, _inventSiteId, _action);
+
+            if (outcome != _expected)
+            {
+                wrong += strFmt('%1%2.%3 %4', (wrong ? ', ' : ''), tableId2Name(tableId), fieldId2Name(tableId, conPeek(fields, 3)), outcome);
+            }
+        }
+
+        // The Infolog fills up with the messages of the refusals, which are expected.
+        infolog.clear();
+
+        this.assertEquals('', wrong, strFmt('%1 Expected "%2" everywhere, but got something else on the fields listed.', _rule, _expected));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runWarehouseOfTheSiteIsAccepted</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that belongs to the site of the record passes validation on every table whose
+    /// validation the model wraps.
+    /// </summary>
+    /// <remarks>
+    /// This is the negative side of the validation override: the check must not refuse, or break, a
+    /// record that is right. A wrapper that dropped the standard result once failed every field but
+    /// one, and a wrapper that reaches for a table map the table is not mapped to raises an error.
+    /// </remarks>
+    protected void runWarehouseOfTheSiteIsAccepted()
+    {
+        this.assertEveryTable(
+            this.tablesWithWrappedValidation(),
+            warehouseA.InventSiteId,
+            'validate',
+            'accepted',
+            'A warehouse of the site of the record must pass validation.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runWarehouseOfAnotherSiteIsRefused</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that belongs to another site than the record fails validation on every table
+    /// whose validation the model wraps.
+    /// </summary>
+    protected void runWarehouseOfAnotherSiteIsRefused()
+    {
+        this.assertEveryTable(
+            this.tablesWithWrappedValidation(),
+            UnknownSite,
+            'validate',
+            'refused',
+            'A warehouse of another site than the record must fail validation.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runSiteChangeKeepsWarehouseOfTheSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a record to the site of its warehouse leaves the warehouse alone.
+    /// </summary>
+    /// <remarks>
+    /// This is the negative side of the one place where the model overrides the warehouse itself.
+    /// </remarks>
+    protected void runSiteChangeKeepsWarehouseOfTheSite()
+    {
+        this.assertEveryTable(
+            this.tablesWithWrappedSiteChange(),
+            warehouseA.InventSiteId,
+            'modifySite',
+            'kept',
+            'A warehouse that belongs to the new site of the record must be left alone.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runSiteChangeClearsWarehouseOfAnotherSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the site of a record away from its warehouse clears the warehouse, so a record can
+    /// never keep a warehouse of a site it no longer has.
+    /// </summary>
+    protected void runSiteChangeClearsWarehouseOfAnotherSite()
+    {
+        this.assertEveryTable(
+            this.tablesWithWrappedSiteChange(),
+            UnknownSite,
+            'modifySite',
+            'cleared',
+            'A warehouse that does not belong to the new site of the record must be cleared.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runWarehouseChangeKeepsWarehouseEntered</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Changing the warehouse of a record never overrides the warehouse that was entered.
+    /// </summary>
+    protected void runWarehouseChangeKeepsWarehouseEntered()
+    {
+        this.assertEveryTable(
+            this.tablesWithWrappedWarehouseChange(),
+            warehouseA.InventSiteId,
+            'modifyWarehouse',
+            'kept',
+            'The warehouse that was entered on a record must be left alone.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

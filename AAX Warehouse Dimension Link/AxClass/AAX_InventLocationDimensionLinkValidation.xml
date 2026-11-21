@@ -1,0 +1,155 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_InventLocationDimensionLinkValidation</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Counts the open transactions whose financial dimension does not match the dimension of their
+/// warehouse.
+/// </summary>
+/// <remarks>
+/// This reads the same table registry the update job writes through, so the two can never disagree
+/// about which transactions are in scope. It is used both as a standalone report and as the pre-flight
+/// check that guards locking the link.
+/// </remarks>
+public class AAX_InventLocationDimensionLinkValidation
+{
+    Map countByTableId;
+    int totalCount;
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>construct</Name>
+				<Source><![CDATA[
+    public static AAX_InventLocationDimensionLinkValidation construct()
+    {
+        return new AAX_InventLocationDimensionLinkValidation();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parmTotalCount</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Gets the number of transactions that do not match their warehouse.
+    /// </summary>
+    /// <returns>The total across every table in scope.</returns>
+    public int parmTotalCount()
+    {
+        return totalCount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>run</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Counts the mismatched transactions on every table the warehouse dimension link covers.
+    /// </summary>
+    public void run()
+    {
+        countByTableId = new Map(Types::Integer, Types::Integer);
+        totalCount     = 0;
+
+        container tableIds = AAX_InventLocationDimensionLinkTables::tableIds();
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId tableId = conPeek(tableIds, i);
+
+            int tableCount = this.countTable(tableId);
+
+            if (tableCount)
+            {
+                countByTableId.insert(tableId, tableCount);
+                totalCount += tableCount;
+            }
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>countTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Counts the open records of one table whose dimension does not match their warehouse.
+    /// </summary>
+    /// <param name = "_tableId">The table to inspect.</param>
+    /// <returns>The number of mismatched records.</returns>
+    protected int countTable(TableId _tableId)
+    {
+        QueryRun queryRun = new QueryRun(
+            AAX_InventLocationDimensionLinkTables::openTransactionQuery(_tableId, false));
+
+        int tableCount;
+
+        while (queryRun.next())
+        {
+            Common              common              = queryRun.getNo(1);
+            InventLocation      inventLocation      = queryRun.get(tableNum(InventLocation));
+            DimensionDefaultMap dimensionDefaultMap = common;
+
+            if (!inventLocation.AAX_locationDimensionEquals(dimensionDefaultMap.DefaultDimension))
+            {
+                tableCount++;
+            }
+        }
+
+        return tableCount;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>showResult</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Writes one line per affected table to the Infolog.
+    /// </summary>
+    public void showResult()
+    {
+        if (!totalCount)
+        {
+            info("@AAX_InventLocationDimLink:WarehouseDimLinkValidationClean");
+            return;
+        }
+
+        MapEnumerator mapEnumerator = countByTableId.getEnumerator();
+
+        while (mapEnumerator.moveNext())
+        {
+            warning(strFmt("@AAX_InventLocationDimLink:WarehouseDimLinkValidationIssues",
+                           tableId2pname(mapEnumerator.currentKey()),
+                           mapEnumerator.currentValue()));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>main</Name>
+				<Source><![CDATA[
+    public static void main(Args _args)
+    {
+        if (InventParameters::find().AAX_isLocationDimensionLinkInactive())
+        {
+            checkFailed("@SYS111443");
+            return;
+        }
+
+        AAX_InventLocationDimensionLinkValidation validation =
+            AAX_InventLocationDimensionLinkValidation::construct();
+
+        validation.run();
+        validation.showResult();
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

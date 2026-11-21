@@ -1,7 +1,37 @@
-﻿################################################################################
-# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+# Build output and IDE state for the AAX Warehouse Dimension Link model.
 ################################################################################
 
-/Projects/AAX_InventLocationDimLink/.vs/AAX_InventLocationDimLink
-/.vs/AAXWarehouseDimensionLink/v17
-/.vs
+# Visual Studio user state
+.vs/
+*.suo
+*.user
+
+# Dynamics 365 project build output
+Projects/**/bin/
+Projects/**/obj/
+/bin
+/Resources
+/XppMetadata
+
+# Build and compile results
+BuildModelResult.log
+BuildModelResult.xml
+BuildModelResult.err.xml
+BuildProjectResult.log
+BuildProjectResult.xml
+BuildProjectResult.err.xml
+CompileLabels.xml
+
+# Test package: build output of the X++ tests, and of the C# tests that run against an environment
+tests/AAXWarehouseDimensionLinkTests/bin/
+tests/AAXWarehouseDimensionLinkTests/XppMetadata/
+tests/AAXWarehouseDimensionLinkTests/Resources/
+tests/AAXWarehouseDimensionLinkTests/BuildModelResult.*
+tests/AAXWarehouseDimensionLinkTests/BuildProjectResult.*
+tests/AAXWarehouseDimensionLinkTests/CompileLabels.xml
+tests/**/bin/
+tests/**/obj/
+TestResults/
+/AAXWarehouseDimensionLink.xref
+/README.md

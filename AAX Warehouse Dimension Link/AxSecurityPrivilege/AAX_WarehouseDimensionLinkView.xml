@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxSecurityPrivilege xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WarehouseDimensionLinkView</Name>
+	<Description>@AAX_InventLocationDimLink:WarehouseDimLinkViewHelp</Description>
+	<Label>@AAX_InventLocationDimLink:WarehouseDimLinkView</Label>
+	<DirectAccessPermissions />
+	<EntryPoints>
+		<AxSecurityEntryPointReference>
+			<Name>AAX_InventLocationDimensionLink</Name>
+			<Grant>
+				<Read>Allow</Read>
+			</Grant>
+			<ObjectName>AAX_InventLocationDimensionLink</ObjectName>
+			<ObjectType>MenuItemDisplay</ObjectType>
+			<Forms />
+		</AxSecurityEntryPointReference>
+	</EntryPoints>
+	<FormControlOverrides />
+</AxSecurityPrivilege>

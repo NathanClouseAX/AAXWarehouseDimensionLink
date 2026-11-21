@@ -1,0 +1,533 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_InventLocationDimensionLinkTables</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Describes the tables the warehouse dimension link keeps in step, and how to find their open
+/// records.
+/// </summary>
+/// <remarks>
+/// This is the single place that knows about individual tables. To cover another table, add its id to
+/// <c>tableIds</c> and give it a case in <c>openTransactionQuery</c> and <c>prefixFields</c>. The
+/// update and the validation both read this registry, so they stay in step with each other.
+/// </remarks>
+public class AAX_InventLocationDimensionLinkTables
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>tableIds</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists every table whose warehouse linked dimension is maintained.
+    /// </summary>
+    /// <returns>A container of table ids, document headers first.</returns>
+    public static container tableIds()
+    {
+        return [
+            tableNum(SalesTable),
+            tableNum(SalesLine),
+            tableNum(SalesQuotationTable),
+            tableNum(SalesQuotationLine),
+            tableNum(PurchTable),
+            tableNum(PurchLine),
+            tableNum(PurchReqLine),
+            tableNum(PurchRFQTable),
+            tableNum(PurchRFQLine),
+            tableNum(PurchRFQCaseTable),
+            tableNum(PurchRFQCaseLine),
+            tableNum(VendInvoiceInfoTable),
+            tableNum(InventJournalTrans),
+            tableNum(InventNonConformanceTable),
+            tableNum(InventQualityOrderTable),
+            tableNum(InventQuarantineOrder),
+            tableNum(ProdTable),
+            tableNum(ProdBOM),
+            tableNum(ProdRoute),
+            tableNum(ProdJournalBOM),
+            tableNum(ProdJournalRoute),
+            tableNum(ForecastPurch),
+            tableNum(ForecastSales),
+            tableNum(SMAAgreementLine),
+            tableNum(SMAServiceOrderLine),
+            tableNum(MCROrderEventTable)];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>useDoUpdate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Indicates whether a table must be written with <c>doUpdate</c> rather than <c>update</c>.
+    /// </summary>
+    /// <param name = "_tableId">The table to check.</param>
+    /// <returns>true when the table's own update logic must be bypassed; otherwise, false.</returns>
+    /// <remarks>
+    /// Purchase lines and requisition lines re-price and re-schedule themselves on <c>update</c>, which
+    /// is not wanted when only a financial dimension is being corrected.
+    /// </remarks>
+    public static boolean useDoUpdate(TableId _tableId)
+    {
+        switch (_tableId)
+        {
+            case tableNum(PurchLine):
+            case tableNum(PurchReqLine):
+                return true;
+        }
+
+        return false;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>prefixFields</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists the fields that identify a record in the Infolog.
+    /// </summary>
+    /// <param name = "_tableId">The table to describe.</param>
+    /// <returns>A container of field ids.</returns>
+    public static container prefixFields(TableId _tableId)
+    {
+        switch (_tableId)
+        {
+            case tableNum(SalesTable):
+                return [fieldNum(SalesTable, SalesId)];
+
+            case tableNum(SalesLine):
+                return [fieldNum(SalesLine, SalesId), fieldNum(SalesLine, ItemId)];
+
+            case tableNum(SalesQuotationTable):
+                return [fieldNum(SalesQuotationTable, QuotationId)];
+
+            case tableNum(SalesQuotationLine):
+                return [fieldNum(SalesQuotationLine, QuotationId), fieldNum(SalesQuotationLine, LineNum)];
+
+            case tableNum(PurchTable):
+                return [fieldNum(PurchTable, PurchId)];
+
+            case tableNum(PurchLine):
+                return [fieldNum(PurchLine, PurchId), fieldNum(PurchLine, ItemId)];
+
+            case tableNum(PurchReqLine):
+                return [fieldNum(PurchReqLine, PurchReqTable), fieldNum(PurchReqLine, LineNum)];
+
+            case tableNum(PurchRFQTable):
+                return [fieldNum(PurchRFQTable, rfqId)];
+
+            case tableNum(PurchRFQLine):
+                return [fieldNum(PurchRFQLine, rfqId), fieldNum(PurchRFQLine, LineNum)];
+
+            case tableNum(PurchRFQCaseTable):
+                return [fieldNum(PurchRFQCaseTable, rfqCaseId)];
+
+            case tableNum(PurchRFQCaseLine):
+                return [fieldNum(PurchRFQCaseLine, rfqCaseId), fieldNum(PurchRFQCaseLine, LineNum)];
+
+            case tableNum(VendInvoiceInfoTable):
+                return [fieldNum(VendInvoiceInfoTable, PurchId), fieldNum(VendInvoiceInfoTable, Num)];
+
+            case tableNum(InventJournalTrans):
+                return [fieldNum(InventJournalTrans, JournalId), fieldNum(InventJournalTrans, LineNum)];
+
+            case tableNum(InventNonConformanceTable):
+                return [fieldNum(InventNonConformanceTable, InventNonConformanceID)];
+
+            case tableNum(InventQualityOrderTable):
+                return [fieldNum(InventQualityOrderTable, QualityOrderId)];
+
+            case tableNum(InventQuarantineOrder):
+                return [fieldNum(InventQuarantineOrder, QuarantineId)];
+
+            case tableNum(ProdTable):
+                return [fieldNum(ProdTable, ProdId)];
+
+            case tableNum(ProdBOM):
+                return [fieldNum(ProdBOM, ProdId), fieldNum(ProdBOM, ItemId)];
+
+            case tableNum(ProdRoute):
+                return [fieldNum(ProdRoute, ProdId), fieldNum(ProdRoute, OprNum)];
+
+            case tableNum(ProdJournalBOM):
+                return [fieldNum(ProdJournalBOM, ProdId), fieldNum(ProdJournalBOM, JournalId), fieldNum(ProdJournalBOM, LineNum)];
+
+            case tableNum(ProdJournalRoute):
+                return [fieldNum(ProdJournalRoute, ProdId), fieldNum(ProdJournalRoute, JournalId), fieldNum(ProdJournalRoute, LineNum)];
+
+            case tableNum(ForecastPurch):
+                return [fieldNum(ForecastPurch, ModelId), fieldNum(ForecastPurch, ItemId)];
+
+            case tableNum(ForecastSales):
+                return [fieldNum(ForecastSales, ModelId), fieldNum(ForecastSales, ItemId)];
+
+            case tableNum(SMAAgreementLine):
+                return [fieldNum(SMAAgreementLine, AgreementId), fieldNum(SMAAgreementLine, AgreementLineNum)];
+
+            case tableNum(SMAServiceOrderLine):
+                return [fieldNum(SMAServiceOrderLine, ServiceOrderId), fieldNum(SMAServiceOrderLine, ServiceOrderLineNum)];
+
+            case tableNum(MCROrderEventTable):
+                return [fieldNum(MCROrderEventTable, SalesId), fieldNum(MCROrderEventTable, MCROrderEventType)];
+        }
+
+        throw error(Error::wrongUseOfFunction(funcName()));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addInventLocationJoin</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Joins the warehouse onto a data source that carries a warehouse identifier.
+    /// </summary>
+    /// <param name = "_parent">The data source to join from.</param>
+    /// <param name = "_inventLocationIdFieldId">The warehouse field on that data source.</param>
+    /// <returns>The <c>InventLocation</c> data source.</returns>
+    private static QueryBuildDataSource addInventLocationJoin(QueryBuildDataSource _parent, FieldId _inventLocationIdFieldId)
+    {
+        QueryBuildDataSource qbdsInventLocation = _parent.addDataSource(tableNum(InventLocation));
+
+        qbdsInventLocation.joinMode(JoinMode::InnerJoin);
+        qbdsInventLocation.fetchMode(QueryFetchMode::One2One);
+        qbdsInventLocation.addLink(_inventLocationIdFieldId, fieldNum(InventLocation, InventLocationId));
+
+        return qbdsInventLocation;
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addInventDimJoin</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Joins the inventory dimensions and then the warehouse onto a data source.
+    /// </summary>
+    /// <param name = "_parent">The data source to join from.</param>
+    /// <param name = "_inventDimIdFieldId">The inventory dimension field on that data source.</param>
+    /// <returns>The <c>InventLocation</c> data source.</returns>
+    private static QueryBuildDataSource addInventDimJoin(QueryBuildDataSource _parent, FieldId _inventDimIdFieldId)
+    {
+        QueryBuildDataSource qbdsInventDim = _parent.addDataSource(tableNum(InventDim));
+
+        qbdsInventDim.joinMode(JoinMode::InnerJoin);
+        qbdsInventDim.fetchMode(QueryFetchMode::One2One);
+        qbdsInventDim.addLink(_inventDimIdFieldId, fieldNum(InventDim, InventDimId));
+
+        return AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+            qbdsInventDim,
+            fieldNum(InventDim, InventLocationId));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>addNotRange</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Adds a range that excludes a single value.
+    /// </summary>
+    /// <param name = "_qbds">The data source to add the range to.</param>
+    /// <param name = "_fieldId">The field to range on.</param>
+    /// <param name = "_value">The value to exclude.</param>
+    private static void addNotRange(QueryBuildDataSource _qbds, FieldId _fieldId, anytype _value)
+    {
+        _qbds.addRange(_fieldId).value(SysQuery::valueNot(_value));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>openTransactionQuery</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Builds the query that finds the open records of one table together with their warehouse.
+    /// </summary>
+    /// <param name = "_tableId">The table to query.</param>
+    /// <param name = "_forUpdate">Whether the records will be written; optional.</param>
+    /// <returns>
+    /// A query whose first data source is the requested table and which also contains an
+    /// <c>InventLocation</c> data source.
+    /// </returns>
+    /// <exception cref="Exception::Error">The table is not covered by the warehouse dimension link.</exception>
+    public static Query openTransactionQuery(TableId _tableId, boolean _forUpdate = true)
+    {
+        Query query = new Query();
+
+        QueryBuildDataSource qbds = query.addDataSource(_tableId);
+        qbds.update(_forUpdate);
+
+        switch (_tableId)
+        {
+            case tableNum(SalesTable):
+                qbds.addRange(fieldNum(SalesTable, SalesStatus)).value(
+                    SysQuery::value(SalesStatus::None) + ','
+                    + SysQuery::value(SalesStatus::Backorder) + ','
+                    + SysQuery::value(SalesStatus::Delivered));
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(SalesTable, InventLocationId));
+                break;
+
+            case tableNum(SalesLine):
+                qbds.addRange(fieldNum(SalesLine, SalesStatus)).value(
+                    SysQuery::value(SalesStatus::None) + ','
+                    + SysQuery::value(SalesStatus::Backorder) + ','
+                    + SysQuery::value(SalesStatus::Delivered));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(SalesLine, InventDimId));
+                break;
+
+            case tableNum(SalesQuotationTable):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationTable, QuotationStatus), SalesQuotationStatus::Cancelled);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationTable, QuotationStatus), SalesQuotationStatus::Lost);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationTable, QuotationStatus), SalesQuotationStatus::Confirmed);
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(SalesQuotationTable, InventLocationId));
+                break;
+
+            case tableNum(SalesQuotationLine):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationLine, QuotationStatus), SalesQuotationStatus::Cancelled);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationLine, QuotationStatus), SalesQuotationStatus::Lost);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SalesQuotationLine, QuotationStatus), SalesQuotationStatus::Confirmed);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(SalesQuotationLine, InventDimId));
+                break;
+
+            case tableNum(PurchTable):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchTable, PurchStatus), PurchStatus::Invoiced);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchTable, PurchStatus), PurchStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(PurchTable, InventLocationId));
+                break;
+
+            case tableNum(PurchLine):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchLine, PurchStatus), PurchStatus::Invoiced);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchLine, PurchStatus), PurchStatus::Canceled);
+                qbds.addRange(fieldNum(PurchLine, StockedProduct)).value(SysQuery::value(NoYes::Yes));
+                qbds.addRange(fieldNum(PurchLine, IsDeleted)).value(SysQuery::value(NoYes::No));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(PurchLine, InventDimId));
+                break;
+
+            case tableNum(PurchReqLine):
+                qbds.addRange(fieldNum(PurchReqLine, PurchLineCreated)).value(SysQuery::value(NoYes::No));
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchReqLine, RequisitionStatus), PurchReqRequisitionStatus::Cancelled);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchReqLine, RequisitionStatus), PurchReqRequisitionStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchReqLine, RequisitionStatus), PurchReqRequisitionStatus::Closed);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(PurchReqLine, InventDimId));
+                break;
+
+            case tableNum(PurchRFQTable):
+                // The header carries a status range, not a single status, exactly like the RFQ case.
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQTable, StatusHigh), PurchRFQStatus::Accepted);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQTable, StatusHigh), PurchRFQStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQTable, StatusHigh), PurchRFQStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(PurchRFQTable, InventLocationId));
+                break;
+
+            case tableNum(PurchRFQLine):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQLine, Status), PurchRFQStatus::Accepted);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQLine, Status), PurchRFQStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQLine, Status), PurchRFQStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(PurchRFQLine, InventDimId));
+                break;
+
+            case tableNum(PurchRFQCaseTable):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseTable, StatusHigh), PurchRFQStatus::Accepted);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseTable, StatusHigh), PurchRFQStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseTable, StatusHigh), PurchRFQStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(PurchRFQCaseTable, InventLocationId));
+                break;
+
+            case tableNum(PurchRFQCaseLine):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusHigh), PurchRFQStatus::Accepted);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusHigh), PurchRFQStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusHigh), PurchRFQStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusLow), PurchRFQStatus::Accepted);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusLow), PurchRFQStatus::Rejected);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(PurchRFQCaseLine, StatusLow), PurchRFQStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(PurchRFQCaseLine, InventDimId));
+                break;
+
+            case tableNum(VendInvoiceInfoTable):
+                AAX_InventLocationDimensionLinkTables::addInventLocationJoin(
+                    qbds, fieldNum(VendInvoiceInfoTable, InventLocationId));
+                break;
+
+            case tableNum(InventJournalTrans):
+                QueryBuildDataSource qbdsInventJournalTable = qbds.addDataSource(tableNum(InventJournalTable));
+                qbdsInventJournalTable.joinMode(JoinMode::ExistsJoin);
+                qbdsInventJournalTable.addLink(fieldNum(InventJournalTrans, JournalId), fieldNum(InventJournalTable, JournalId));
+                qbdsInventJournalTable.addRange(fieldNum(InventJournalTable, Posted)).value(SysQuery::value(NoYes::No));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(InventJournalTrans, InventDimId));
+                break;
+
+            case tableNum(InventNonConformanceTable):
+                qbds.addRange(fieldNum(InventNonConformanceTable, Closed)).value(SysQuery::value(NoYes::No));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(InventNonConformanceTable, InventDimId));
+                break;
+
+            case tableNum(InventQualityOrderTable):
+                qbds.addRange(fieldNum(InventQualityOrderTable, OrderStatus)).value(
+                    SysQuery::value(InventTestOrderStatus::Open));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(InventQualityOrderTable, InventDimId));
+                break;
+
+            case tableNum(InventQuarantineOrder):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(InventQuarantineOrder, Status), InventQuarantineStatus::Ended);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(InventQuarantineOrder, InventDimId));
+                break;
+
+            case tableNum(ProdTable):
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(ProdTable, ProdStatus), ProdStatus::Completed);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(ProdTable, InventDimId));
+                break;
+
+            case tableNum(ProdBOM):
+                QueryBuildDataSource qbdsProdBOMProdTable = qbds.addDataSource(tableNum(ProdTable));
+                qbdsProdBOMProdTable.joinMode(JoinMode::ExistsJoin);
+                qbdsProdBOMProdTable.addLink(fieldNum(ProdBOM, ProdId), fieldNum(ProdTable, ProdId));
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbdsProdBOMProdTable, fieldNum(ProdTable, ProdStatus), ProdStatus::Completed);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(ProdBOM, InventDimId));
+                break;
+
+            case tableNum(ProdRoute):
+                QueryBuildDataSource qbdsProdRouteProdTable = qbds.addDataSource(tableNum(ProdTable));
+                qbdsProdRouteProdTable.joinMode(JoinMode::InnerJoin);
+                qbdsProdRouteProdTable.fetchMode(QueryFetchMode::One2One);
+                qbdsProdRouteProdTable.addLink(fieldNum(ProdRoute, ProdId), fieldNum(ProdTable, ProdId));
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbdsProdRouteProdTable, fieldNum(ProdTable, ProdStatus), ProdStatus::Completed);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbdsProdRouteProdTable, fieldNum(ProdTable, InventDimId));
+                break;
+
+            case tableNum(ProdJournalBOM):
+                QueryBuildDataSource qbdsProdJournalBOMTable = qbds.addDataSource(tableNum(ProdJournalTable));
+                qbdsProdJournalBOMTable.joinMode(JoinMode::ExistsJoin);
+                qbdsProdJournalBOMTable.addLink(fieldNum(ProdJournalBOM, JournalId), fieldNum(ProdJournalTable, JournalId));
+                qbdsProdJournalBOMTable.addRange(fieldNum(ProdJournalTable, Posted)).value(SysQuery::value(NoYes::No));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(ProdJournalBOM, InventDimId));
+                break;
+
+            case tableNum(ProdJournalRoute):
+                QueryBuildDataSource qbdsProdJournalRouteTable = qbds.addDataSource(tableNum(ProdJournalTable));
+                qbdsProdJournalRouteTable.joinMode(JoinMode::ExistsJoin);
+                qbdsProdJournalRouteTable.addLink(fieldNum(ProdJournalRoute, JournalId), fieldNum(ProdJournalTable, JournalId));
+                qbdsProdJournalRouteTable.addRange(fieldNum(ProdJournalTable, Posted)).value(SysQuery::value(NoYes::No));
+
+                QueryBuildDataSource qbdsProdJournalRouteProdTable = qbds.addDataSource(tableNum(ProdTable));
+                qbdsProdJournalRouteProdTable.joinMode(JoinMode::InnerJoin);
+                qbdsProdJournalRouteProdTable.fetchMode(QueryFetchMode::One2One);
+                qbdsProdJournalRouteProdTable.addLink(fieldNum(ProdJournalRoute, ProdId), fieldNum(ProdTable, ProdId));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbdsProdJournalRouteProdTable, fieldNum(ProdTable, InventDimId));
+                break;
+
+            case tableNum(ForecastPurch):
+                qbds.addRange(fieldNum(ForecastPurch, StartDate)).value(
+                    SysQuery::range(DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()), dateMax()));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(ForecastPurch, InventDimId));
+                break;
+
+            case tableNum(ForecastSales):
+                qbds.addRange(fieldNum(ForecastSales, StartDate)).value(
+                    SysQuery::range(DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()), dateMax()));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(ForecastSales, InventDimId));
+                break;
+
+            case tableNum(SMAAgreementLine):
+                qbds.addRange(fieldNum(SMAAgreementLine, TransactionType)).value(
+                    SysQuery::value(SMATransactionType::Item));
+                qbds.addRange(fieldNum(SMAAgreementLine, Suspended)).value(SysQuery::value(NoYes::No));
+                qbds.addRange(fieldNum(SMAAgreementLine, EndDate)).value(
+                    SysQuery::value(dateNull()) + ','
+                    + SysQuery::range(DateTimeUtil::getSystemDate(DateTimeUtil::getUserPreferredTimeZone()), dateMax()));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(SMAAgreementLine, InventDimId));
+                break;
+
+            case tableNum(SMAServiceOrderLine):
+                qbds.addRange(fieldNum(SMAServiceOrderLine, TransactionType)).value(
+                    SysQuery::value(SMATransactionType::Item));
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SMAServiceOrderLine, ServiceOrderStatus), SMAServiceOrderStatus::Canceled);
+                AAX_InventLocationDimensionLinkTables::addNotRange(
+                    qbds, fieldNum(SMAServiceOrderLine, ServiceOrderStatus), SMAServiceOrderStatus::Posted);
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(SMAServiceOrderLine, InventDimId));
+                break;
+
+            case tableNum(MCROrderEventTable):
+                QueryBuildDataSource qbdsMcrSalesLine = qbds.addDataSource(tableNum(SalesLine));
+                qbdsMcrSalesLine.joinMode(JoinMode::ExistsJoin);
+                qbdsMcrSalesLine.addLink(fieldNum(MCROrderEventTable, SalesId), fieldNum(SalesLine, SalesId));
+                qbdsMcrSalesLine.addRange(fieldNum(SalesLine, SalesStatus)).value(
+                    SysQuery::value(SalesStatus::None) + ','
+                    + SysQuery::value(SalesStatus::Backorder) + ','
+                    + SysQuery::value(SalesStatus::Delivered));
+                AAX_InventLocationDimensionLinkTables::addInventDimJoin(
+                    qbds, fieldNum(MCROrderEventTable, InventDimId));
+                break;
+
+            default:
+                throw error(Error::wrongUseOfFunction(funcName()));
+        }
+
+        return query;
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

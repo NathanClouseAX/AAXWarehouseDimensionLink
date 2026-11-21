@@ -1,0 +1,504 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkCoreTest_USMF</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Tests the decisions every override rests on, in a company that has the warehouse dimension link
+/// configured: whether the link applies to a table, which implementation is handed out, and what
+/// the link does to a financial dimension.
+/// </summary>
+[SysTestCaseDataDependency('USMF')]
+public final class AAX_WhsDimLinkCoreTest_USMF extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>setUp</Name>
+				<Source><![CDATA[
+    public void setUp()
+    {
+        super();
+
+        this.requireLinkConfigured();
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>useLocationLink_CoveredTables_UsesTheLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The tables the link covers are covered once the link is configured.
+    /// </summary>
+    [SysTestMethod]
+    public void useLocationLink_CoveredTables_UsesTheLink()
+    {
+        container tableIds = [
+            tableNum(SalesTable),
+            tableNum(SalesLine),
+            tableNum(SalesQuotationTable),
+            tableNum(SalesQuotationLine),
+            tableNum(PurchTable),
+            tableNum(PurchLine),
+            tableNum(PurchReqLine),
+            tableNum(PurchRFQTable),
+            tableNum(PurchRFQLine),
+            tableNum(PurchRFQCaseTable),
+            tableNum(PurchRFQCaseLine),
+            tableNum(CustTable),
+            tableNum(VendTable),
+            tableNum(InventTable),
+            tableNum(InventJournalTrans),
+            tableNum(InventNonConformanceTable),
+            tableNum(InventQualityOrderTable),
+            tableNum(InventQuarantineOrder),
+            tableNum(ProdTable),
+            tableNum(ProdBOM),
+            tableNum(ProdJournalBOM),
+            tableNum(ForecastPurch),
+            tableNum(ForecastSales),
+            tableNum(RetailStoreTable),
+            tableNum(RetailChannelTable)];
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId   tableId   = conPeek(tableIds, i);
+            DictTable dictTable = new DictTable(tableId);
+            Common    common    = dictTable.makeRecord();
+
+            this.assertTrue(
+                InventLocation::AAX_useLocationLink(common),
+                strFmt('%1 should use the warehouse dimension link when the link is configured.', tableId2Name(tableId)));
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>useLocationLink_UncoveredTable_DoesNotUseTheLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A table the link does not name stays out of it even when the link is configured.
+    /// </summary>
+    [SysTestMethod]
+    public void useLocationLink_UncoveredTable_DoesNotUseTheLink()
+    {
+        CompanyInfo  companyInfo;
+        LedgerJournalTrans ledgerJournalTrans;
+
+        this.assertFalse(InventLocation::AAX_useLocationLink(companyInfo), 'A table with no warehouse should not use the link.');
+        this.assertFalse(InventLocation::AAX_useLocationLink(ledgerJournalTrans), 'A ledger journal line should not use the link.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>useLocationLink_ServiceLines_OnlyItemLinesUseTheLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Service order and service agreement lines use the link for items only, since an hour, an
+    /// expense or a fee has no warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void useLocationLink_ServiceLines_OnlyItemLinesUseTheLink()
+    {
+        SMAServiceOrderLine serviceOrderLine;
+        SMAAgreementLine    agreementLine;
+
+        serviceOrderLine.TransactionType = SMATransactionType::Item;
+        agreementLine.TransactionType    = SMATransactionType::Item;
+
+        this.assertTrue(InventLocation::AAX_useLocationLink(serviceOrderLine), 'An item service order line should use the link.');
+        this.assertTrue(InventLocation::AAX_useLocationLink(agreementLine), 'An item service agreement line should use the link.');
+
+        serviceOrderLine.TransactionType = SMATransactionType::Hour;
+        agreementLine.TransactionType    = SMATransactionType::Hour;
+
+        this.assertFalse(InventLocation::AAX_useLocationLink(serviceOrderLine), 'An hour service order line should not use the link.');
+        this.assertFalse(InventLocation::AAX_useLocationLink(agreementLine), 'An hour service agreement line should not use the link.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>useLocationLink_TransferLine_DoesNotUseTheLinkOutsideIndia</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Transfer order lines only take part for Indian stock transfers, so a transfer line of this
+    /// company stays out of the link.
+    /// </summary>
+    [SysTestMethod]
+    public void useLocationLink_TransferLine_DoesNotUseTheLinkOutsideIndia()
+    {
+        InventTransferLine inventTransferLine;
+
+        this.assertFalse(InventLocation::AAX_useLocationLink(inventTransferLine), 'A transfer order line should not use the link outside India.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>changeDimension_Warehouse_ReplacesLinkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The linked value of a dimension is overridden with the value of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void changeDimension_Warehouse_ReplacesLinkedValue()
+    {
+        DimensionDefault before = this.dimensionLinkedTo(warehouseB);
+
+        DimensionDefault after = InventLocation::AAX_changeDimension(before, warehouseA.InventLocationId, false);
+
+        this.assertLinkedTo(warehouseA, after, 'The changed dimension');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>changeDimension_EmptyDimension_GetsLinkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A record with no financial dimensions at all still gets the value of the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void changeDimension_EmptyDimension_GetsLinkedValue()
+    {
+        DimensionDefault after = InventLocation::AAX_changeDimension(0, warehouseA.InventLocationId, false);
+
+        this.assertLinkedTo(warehouseA, after, 'The changed dimension');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>changeDimension_Warehouse_KeepsOtherDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Only the linked attribute is overridden; every other financial dimension survives.
+    /// </summary>
+    [SysTestMethod]
+    public void changeDimension_Warehouse_KeepsOtherDimensions()
+    {
+        DimensionDefault other = this.otherDimension();
+
+        this.assertTrue(other != 0, 'The company needs a customer with a financial dimension other than the linked one.');
+
+        DimensionDefault after = InventLocation::AAX_changeDimension(other, warehouseA.InventLocationId, false);
+
+        this.assertLinkedTo(warehouseA, after, 'The changed dimension');
+
+        // Taking the linked attribute out again must give back exactly what went in.
+        DimensionAttributeValueSetStorage storage = DimensionAttributeValueSetStorage::find(after);
+        storage.removeDimensionAttribute(linkAttribute);
+
+        this.assertTrue(storage.save() == other, 'The other financial dimensions should be untouched by the override.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>changeDimension_NoWarehouse_ClearsLinkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// With no warehouse there is no value to carry, so the linked value is cleared rather than left
+    /// pointing at a warehouse the record no longer has.
+    /// </summary>
+    [SysTestMethod]
+    public void changeDimension_NoWarehouse_ClearsLinkedValue()
+    {
+        DimensionDefault before = this.dimensionLinkedTo(warehouseA);
+
+        DimensionDefault after = InventLocation::AAX_changeDimension(before, '', false);
+
+        this.assertTrue(this.linkedValue(after) == 0, strFmt('The linked value should be cleared but is %1.', this.linkedText(after)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>changeDimension_UnknownWarehouse_ClearsLinkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse that does not exist in the company carries no value either.
+    /// </summary>
+    [SysTestMethod]
+    public void changeDimension_UnknownWarehouse_ClearsLinkedValue()
+    {
+        DimensionDefault before = this.dimensionLinkedTo(warehouseA);
+
+        DimensionDefault after = InventLocation::AAX_changeDimension(before, 'AAX#NONE', false);
+
+        this.assertTrue(this.linkedValue(after) == 0, strFmt('The linked value should be cleared but is %1.', this.linkedText(after)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>locationDimensionEquals_OwnValue_IsEqual</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A warehouse recognises a dimension that carries its own value and rejects one that carries the
+    /// value of another warehouse or none.
+    /// </summary>
+    [SysTestMethod]
+    public void locationDimensionEquals_OwnValue_IsEqual()
+    {
+        this.assertTrue(warehouseA.AAX_locationDimensionEquals(this.dimensionLinkedTo(warehouseA)), 'A warehouse should match its own linked value.');
+        this.assertFalse(warehouseA.AAX_locationDimensionEquals(this.dimensionLinkedTo(warehouseB)), 'A warehouse should not match the linked value of another warehouse.');
+        this.assertFalse(warehouseA.AAX_locationDimensionEquals(0), 'A warehouse should not match a dimension with no linked value.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newDimensionTables_CoveredTable_ReturnsActiveLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A covered table is handed the implementation that overrides the dimension.
+    /// </summary>
+    [SysTestMethod]
+    public void newDimensionTables_CoveredTable_ReturnsActiveLink()
+    {
+        SalesTable salesTable;
+        PurchTable purchTable;
+        SalesLine  salesLine;
+        InventDim  inventDim;
+        CustTable  custTable;
+        VendTable  vendTable;
+
+        this.assertTrue(AAX_InventLocationDimensionLink::newDimensionTables(salesTable, salesTable) is AAX_InventLocationDimensionLink_DimActive, 'A sales order should get the active link.');
+        this.assertTrue(AAX_InventLocationDimensionLink::newDimensionTables(purchTable, purchTable) is AAX_InventLocationDimensionLink_DimActive, 'A purchase order should get the active link.');
+        this.assertTrue(AAX_InventLocationDimensionLink::newDimensionTables(salesLine, inventDim) is AAX_InventLocationDimensionLink_DimActive, 'A sales line with its inventory dimensions should get the active link.');
+        this.assertTrue(AAX_InventLocationDimensionLink::newDimensionTables(custTable, custTable) is AAX_InventLocationDimensionLink_DimActive, 'A customer should get the active link.');
+        this.assertTrue(AAX_InventLocationDimensionLink::newDimensionTables(vendTable, vendTable) is AAX_InventLocationDimensionLink_DimActive, 'A vendor should get the active link.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newDimensionTables_UncoveredTable_ReturnsNullLink</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A table the link does not cover is handed the implementation that does nothing, even though
+    /// the link is configured.
+    /// </summary>
+    [SysTestMethod]
+    public void newDimensionTables_UncoveredTable_ReturnsNullLink()
+    {
+        InventTransferLine inventTransferLine;
+        InventDim          inventDim;
+
+        this.assertTrue(
+            AAX_InventLocationDimensionLink::newDimensionTables(inventTransferLine, inventDim) is AAX_InventLocationDimensionLink_Null,
+            'A transfer order line should get the link that does nothing.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>newDimensionTables_TableWithoutAWarehouseField_FallsThroughQuietly</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A table the link does not cover, whose warehouse has another name or which has none, gets the
+    /// link that does nothing without a message in the Infolog. Several of the tables the model wraps
+    /// are like that, so a message here would reach users on every change of a site.
+    /// </summary>
+    [SysTestMethod]
+    public void newDimensionTables_TableWithoutAWarehouseField_FallsThroughQuietly()
+    {
+        MCRPickingWorkbenchWave             wave;
+        ConsignmentReplenishmentOrderHeader consignment;
+        CompanyInfo                         companyInfo;
+        int                                 before = infologLine();
+
+        AAX_InventLocationDimensionLink::newDimensionTables(wave, wave).linkDimension();
+        AAX_InventLocationDimensionLink::newDimensionTables(consignment, consignment).linkDimension();
+        AAX_InventLocationDimensionLink::newDimensionTables(companyInfo, companyInfo).linkDimension();
+
+        this.assertEquals(before, infologLine(), strFmt('Nothing should be written to the Infolog, but this was: %1', this.infologSince(before)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkDimension_Header_TakesTheWarehouseOfTheRecord</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A document header is overridden from its own warehouse field.
+    /// </summary>
+    [SysTestMethod]
+    public void linkDimension_Header_TakesTheWarehouseOfTheRecord()
+    {
+        SalesTable salesTable;
+
+        salesTable.InventSiteId     = warehouseA.InventSiteId;
+        salesTable.InventLocationId = warehouseA.InventLocationId;
+        salesTable.DefaultDimension = this.dimensionLinkedTo(warehouseB);
+
+        AAX_InventLocationDimensionLink::newDimensionTables(salesTable, salesTable).linkDimension();
+
+        this.assertLinkedTo(warehouseA, salesTable.DefaultDimension, 'The sales order');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkDimension_Line_TakesTheWarehouseOfTheInventoryDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A line has no warehouse of its own, so it is overridden from its inventory dimensions.
+    /// </summary>
+    [SysTestMethod]
+    public void linkDimension_Line_TakesTheWarehouseOfTheInventoryDimensions()
+    {
+        SalesLine salesLine;
+        InventDim inventDim = this.inventDimFor(warehouseB.InventSiteId, warehouseB.InventLocationId);
+
+        salesLine.DefaultDimension = this.dimensionLinkedTo(warehouseA);
+
+        AAX_InventLocationDimensionLink::newDimensionTables(salesLine, inventDim).linkDimension();
+
+        this.assertLinkedTo(warehouseB, salesLine.DefaultDimension, 'The sales line');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkDimension_CustomerAndVendor_UseTheirWarehouseField</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Customers and vendors name their warehouse field differently from every other table, and the
+    /// link has to find it.
+    /// </summary>
+    [SysTestMethod]
+    public void linkDimension_CustomerAndVendor_UseTheirWarehouseField()
+    {
+        CustTable custTable;
+        VendTable vendTable;
+
+        custTable.InventLocation = warehouseA.InventLocationId;
+        vendTable.InventLocation = warehouseB.InventLocationId;
+
+        AAX_InventLocationDimensionLink::newDimensionTables(custTable, custTable).linkDimension();
+        AAX_InventLocationDimensionLink::newDimensionTables(vendTable, vendTable).linkDimension();
+
+        this.assertLinkedTo(warehouseA, custTable.DefaultDimension, 'The customer');
+        this.assertLinkedTo(warehouseB, vendTable.DefaultDimension, 'The vendor');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>linkDimension_NoWarehouse_ClearsLinkedValue</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A record whose warehouse is blank loses the linked value, so it can never keep the value of a
+    /// warehouse it no longer has.
+    /// </summary>
+    [SysTestMethod]
+    public void linkDimension_NoWarehouse_ClearsLinkedValue()
+    {
+        PurchTable purchTable;
+
+        purchTable.DefaultDimension = this.dimensionLinkedTo(warehouseA);
+
+        AAX_InventLocationDimensionLink::newDimensionTables(purchTable, purchTable).linkDimension();
+
+        this.assertTrue(
+            this.linkedValue(purchTable.DefaultDimension) == 0,
+            strFmt('The purchase order should have no linked value but has %1.', this.linkedText(purchTable.DefaultDimension)));
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>checkFactory_Active_ReturnsCheckThatAllowsAnyDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The active state defaults the dimension but does not enforce it.
+    /// </summary>
+    [SysTestMethod]
+    public void checkFactory_Active_ReturnsCheckThatAllowsAnyDimension()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        AAX_InventLocationDimensionCheck check = AAX_InventLocationDimensionCheck::newStandard();
+
+        this.assertTrue(check is AAX_InventLocationDimensionCheck_Active, 'The active state should hand out the active check.');
+        this.assertTrue(
+            check.checkDimensions(this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId), this.dimensionLinkedTo(warehouseB)),
+            'The active state should accept a dimension that does not match the warehouse.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>checkFactory_Locked_ReturnsCheckThatEnforcesTheWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The locked state hands out the check that enforces the warehouse.
+    /// </summary>
+    [SysTestMethod]
+    public void checkFactory_Locked_ReturnsCheckThatEnforcesTheWarehouse()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        this.assertTrue(
+            AAX_InventLocationDimensionCheck::newStandard() is AAX_InventLocationDimensionCheck_Locked,
+            'The locked state should hand out the locked check.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parameters_Active_OffersLockAndDeactivate</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// An active link can be locked or deactivated, and its dimension cannot be swapped under it.
+    /// </summary>
+    [SysTestMethod]
+    public void parameters_Active_OffersLockAndDeactivate()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Active);
+
+        InventParameters parameters = InventParameters::find();
+
+        this.assertFalse(parameters.AAX_isLocationDimensionLinkInactive(), 'An active link is not inactive.');
+        this.assertFalse(parameters.AAX_allowEditLocationDimension(), 'The linked dimension cannot be changed while the link is active.');
+        this.assertFalse(parameters.AAX_allowActivateLocationDimensionLink(), 'An active link cannot be activated again.');
+        this.assertTrue(parameters.AAX_allowDeactivateLocationDimensionLink(), 'An active link can be deactivated.');
+        this.assertTrue(parameters.AAX_allowLockLocationDimensionLink(), 'An active link can be locked.');
+        this.assertFalse(parameters.AAX_allowUnlockDimensionLink(), 'An active link is not locked, so it cannot be unlocked.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>parameters_Locked_OffersUnlockOnly</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A locked link must be unlocked before anything else can be done to it.
+    /// </summary>
+    [SysTestMethod]
+    public void parameters_Locked_OffersUnlockOnly()
+    {
+        this.setLinkState(InventMultiSiteDimensionLink::Locked);
+
+        InventParameters parameters = InventParameters::find();
+
+        this.assertFalse(parameters.AAX_isLocationDimensionLinkInactive(), 'A locked link is not inactive.');
+        this.assertFalse(parameters.AAX_allowEditLocationDimension(), 'The linked dimension cannot be changed while the link is locked.');
+        this.assertFalse(parameters.AAX_allowActivateLocationDimensionLink(), 'A locked link cannot be activated.');
+        this.assertFalse(parameters.AAX_allowDeactivateLocationDimensionLink(), 'A locked link cannot be deactivated without unlocking it first.');
+        this.assertFalse(parameters.AAX_allowLockLocationDimensionLink(), 'A locked link cannot be locked again.');
+        this.assertTrue(parameters.AAX_allowUnlockDimensionLink(), 'A locked link can be unlocked.');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

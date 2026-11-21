@@ -12,3 +12,21 @@ WarehouseDimensionLink=Warehouse Dimension Link
  ;New Comment
 WrehouseDimLinkSelect=Select the dimension to be linked to the storage dimension, Warehouse.
  ;New Comment
+WarehouseDimLinkAttributeConflict=The warehouse dimension link cannot use the same financial dimension as the site dimension link.
+ ;Validation error when the same dimension attribute is chosen for both links.
+WarehouseDimLinkValidation=Validate warehouse dimension link
+ ;Action that lists open transactions whose dimension does not match their warehouse.
+WarehouseDimLinkValidationHelp=List open transactions whose financial dimension does not match the dimension of their warehouse.
+ ;Help text for the warehouse dimension link validation action.
+WarehouseDimLinkValidationIssues=%1: %2 transactions do not match their warehouse dimension.
+ ;One line per table in the validation result. %1 is the table name, %2 a count.
+WarehouseDimLinkValidationClean=All open transactions match their warehouse dimension.
+ ;Shown when the validation finds nothing to correct.
+WarehouseDimLinkView=View warehouse dimension link
+ ;Name of the privilege that grants read access to the warehouse dimension link page.
+WarehouseDimLinkViewHelp=View the setup of the link between warehouses and a financial dimension.
+ ;Description of the view privilege.
+WarehouseDimLinkMaintain=Maintain warehouse dimension link
+ ;Name of the privilege and duty that grant full access to the warehouse dimension link.
+WarehouseDimLinkMaintainHelp=Set up the link between warehouses and a financial dimension, and activate, lock or update it.
+ ;Description of the maintain privilege and duty.

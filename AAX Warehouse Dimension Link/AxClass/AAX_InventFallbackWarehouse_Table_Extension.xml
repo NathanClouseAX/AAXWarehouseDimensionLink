@@ -14,14 +14,12 @@ public final class AAX_InventFallbackWarehouse_Table_Extension
 				<Source><![CDATA[
     public boolean validateField(FieldId _fieldIdToCheck)
     {
-        boolean ret;
-
-        next validateField(_fieldIdToCheck);
+        boolean ret = next validateField(_fieldIdToCheck);
 
         switch (_fieldIdToCheck)
         {
             case (fieldNum(InventFallbackWarehouse, InventLocationId)):
-                ret = this.InventStorageDimMap::validateField(fieldNum(InventStorageDimMap, InventLocationId));
+                ret = ret && this.InventStorageDimMap::validateField(fieldNum(InventStorageDimMap, InventLocationId));
                 break;
         }
 

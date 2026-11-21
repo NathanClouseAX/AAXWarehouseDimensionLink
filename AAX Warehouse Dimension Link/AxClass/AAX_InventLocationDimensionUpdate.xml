@@ -42,8 +42,6 @@ class AAX_InventLocationDimensionUpdate extends RunBaseBatch
         DialogRunbase   dialog = super();
         DialogField     dialogField;
 
-        dialog = super();
-
         dialogField = dialog.addFieldValue(extendedTypeStr(Notes),strFmt("The %1 dimension on all open transactions will be updated to match the Warehouse dimension.", InventParameters.AAX_LocationDimensionAttribute().Name));
         dialogField.showLabel(false);
         dialogField.border(1);

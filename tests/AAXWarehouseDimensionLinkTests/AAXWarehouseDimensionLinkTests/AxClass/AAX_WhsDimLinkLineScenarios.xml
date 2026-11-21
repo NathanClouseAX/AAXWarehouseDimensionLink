@@ -1,0 +1,477 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_WhsDimLinkLineScenarios</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// The scenarios for records that take their warehouse from inventory dimensions: order lines,
+/// journal lines, production records and the item itself, together with the inventory dimension
+/// table that carries the warehouse for all of them.
+/// </summary>
+/// <remarks>
+/// This is where the model both reads the warehouse, to override a financial dimension, and writes
+/// it, when one set of inventory dimensions is initialised from another or from a warehouse. Both
+/// directions are covered, and both in each company.
+/// </remarks>
+public abstract class AAX_WhsDimLinkLineScenarios extends AAX_WhsDimLinkTestBase
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>lineTables</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Lists the tables that are linked through their inventory dimensions.
+    /// </summary>
+    /// <returns>A container of table ids.</returns>
+    private container lineTables()
+    {
+        return [
+            tableNum(SalesLine),
+            tableNum(SalesQuotationLine),
+            tableNum(PurchLine),
+            tableNum(PurchReqLine),
+            tableNum(PurchRFQLine),
+            tableNum(PurchRFQCaseLine),
+            tableNum(InventJournalTrans),
+            tableNum(InventNonConformanceTable),
+            tableNum(InventQualityOrderTable),
+            tableNum(InventQuarantineOrder),
+            tableNum(ProdTable),
+            tableNum(ProdBOM),
+            tableNum(ProdJournalBOM),
+            tableNum(ForecastPurch),
+            tableNum(ForecastSales)];
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInventDimSiteFromParent</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventDim.modifiedInventSiteFromParent</c> has a handler that links the parent record to
+    /// the warehouse of the inventory dimensions. Every table that is linked this way is tried.
+    /// </summary>
+    protected void runInventDimSiteFromParent()
+    {
+        container        tableIds = this.lineTables();
+        DimensionDefault before   = this.startingDimension();
+        str              wrong;
+
+        for (int i = 1; i <= conLen(tableIds); i++)
+        {
+            TableId             tableId   = conPeek(tableIds, i);
+            DictTable           dictTable = new DictTable(tableId);
+            Common              parent    = dictTable.makeRecord();
+            DimensionDefaultMap dimensionDefaultMap = parent;
+            InventDim           inventDim = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+
+            dimensionDefaultMap.DefaultDimension = before;
+
+            try
+            {
+                inventDim.modifiedInventSiteFromParent(parent);
+
+                boolean asExpected = overrideExpected
+                    ? this.linkedValue(dimensionDefaultMap.DefaultDimension) == warehouseA.AAX_dimensionAttributeValue()
+                    : this.withoutSiteDimension(dimensionDefaultMap.DefaultDimension) == this.withoutSiteDimension(before);
+
+                if (!asExpected)
+                {
+                    wrong += strFmt('%1%2 has %3', (wrong ? ', ' : ''), tableId2Name(tableId), overrideExpected ? this.linkedText(dimensionDefaultMap.DefaultDimension) : 'changed dimensions');
+                }
+
+                if (inventDim.InventLocationId != warehouseA.InventLocationId)
+                {
+                    wrong += strFmt('%1%2 had its warehouse overridden with "%3"', (wrong ? ', ' : ''), tableId2Name(tableId), inventDim.InventLocationId);
+                }
+            }
+            catch
+            {
+                wrong += strFmt('%1%2 threw', (wrong ? ', ' : ''), tableId2Name(tableId));
+            }
+        }
+
+        this.assertEquals(
+            '',
+            wrong,
+            overrideExpected
+                ? strFmt('Every record linked through its inventory dimensions should take the dimension of warehouse %1.', warehouseA.InventLocationId)
+                : 'Every record linked through its inventory dimensions should keep its dimensions.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInventDimSiteFromParentUncoveredTable</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A parent the link does not cover keeps its dimensions whatever the company, and the handler
+    /// must not trip over it.
+    /// </summary>
+    protected void runInventDimSiteFromParentUncoveredTable()
+    {
+        InventTransferLine inventTransferLine;
+        InventDim          inventDim = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        DimensionDefault   before    = this.otherDimension();
+
+        inventTransferLine.DimensionDefaultShipFrom = before;
+        inventTransferLine.DimensionDefaultShipTo   = before;
+
+        inventDim.modifiedInventSiteFromParent(inventTransferLine);
+
+        this.assertTrue(inventTransferLine.DimensionDefaultShipFrom == before, 'The ship from dimensions of a transfer order line should be left alone.');
+        this.assertTrue(inventTransferLine.DimensionDefaultShipTo == before, 'The ship to dimensions of a transfer order line should be left alone.');
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'The warehouse of the inventory dimensions must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventDimHonoursRestrictedList</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventDim.initFromInventDim</c> is wrapped. A field list that leaves the warehouse out must
+    /// leave the warehouse of the target alone.
+    /// </summary>
+    /// <remarks>
+    /// This is the contract issue 13 broke: warehouse app flows set the warehouse themselves and then
+    /// copy only the product dimensions off a work line.
+    /// </remarks>
+    protected void runInitFromInventDimHonoursRestrictedList()
+    {
+        InventDim target = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        InventDim source = this.inventDimFor(warehouseA.InventSiteId, UnknownWarehouse);
+
+        target.initFromInventDim(source, InventDim::dimProductDimFieldList());
+
+        this.assertEquals(warehouseA.InventLocationId, target.InventLocationId, 'A warehouse the caller set was overridden although the field list excluded it.');
+        this.assertEquals(warehouseA.InventSiteId, target.InventSiteId, 'The site the caller set was overridden although the field list excluded it.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventDimDoesNotBlankExcludedWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A source with no warehouse must not blank the warehouse of the target when the field list
+    /// leaves the warehouse out.
+    /// </summary>
+    protected void runInitFromInventDimDoesNotBlankExcludedWarehouse()
+    {
+        InventDim target = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        InventDim source;
+
+        target.initFromInventDim(source, InventDim::dimProductDimFieldList());
+
+        this.assertEquals(warehouseA.InventLocationId, target.InventLocationId, 'A warehouse the caller set was blanked although the field list excluded it.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventDimCopiesWarehouseWhenAsked</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A field list that names the warehouse copies it, alone or with every other dimension.
+    /// </summary>
+    protected void runInitFromInventDimCopiesWarehouseWhenAsked()
+    {
+        InventDim source = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+        InventDim everyField;
+        InventDim warehouseOnly;
+        List      warehouseList = new List(Types::Integer);
+
+        warehouseList.addEnd(fieldNum(InventDim, InventLocationId));
+
+        everyField.initFromInventDim(source);
+        warehouseOnly.initFromInventDim(source, warehouseList);
+
+        this.assertEquals(warehouseA.InventLocationId, everyField.InventLocationId, 'Copying every dimension should copy the warehouse.');
+        this.assertEquals(warehouseA.InventSiteId, everyField.InventSiteId, 'Copying every dimension should copy the site.');
+        this.assertEquals(warehouseA.InventLocationId, warehouseOnly.InventLocationId, 'Copying the warehouse alone should copy the warehouse.');
+        this.assertEquals('', warehouseOnly.InventSiteId, 'Copying the warehouse alone should not copy the site.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventLocationSetsSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventDim.initFromInventLocation</c> has a handler. Initialising from the warehouse the
+    /// dimensions already carry gives them the site of that warehouse and keeps the warehouse.
+    /// </summary>
+    protected void runInitFromInventLocationSetsSite()
+    {
+        InventDim inventDim;
+
+        inventDim.InventLocationId = warehouseA.InventLocationId;
+
+        inventDim.initFromInventLocation(warehouseA);
+
+        this.assertEquals(warehouseA.InventSiteId, inventDim.InventSiteId, 'The dimensions should take the site of the warehouse.');
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'The warehouse of the dimensions must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventLocationWarehouseStandardBehaviour</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Standard <c>InventDim.initFromInventLocation</c> takes the site of the warehouse and nothing
+    /// else. The handler must leave it at that in every company: dimensions that carry no warehouse
+    /// still carry none afterwards.
+    /// </summary>
+    protected void runInitFromInventLocationWarehouseStandardBehaviour()
+    {
+        InventDim inventDim;
+
+        inventDim.initFromInventLocation(warehouseA);
+
+        this.assertEquals(warehouseA.InventSiteId, inventDim.InventSiteId, 'The dimensions should take the site of the warehouse.');
+        this.assertEquals('', inventDim.InventLocationId, 'The warehouse was written into dimensions that carried none; standard only takes the site.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventLocationKeepsAnotherWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Dimensions that carry one warehouse and are initialised from another take the site and keep
+    /// the warehouse they had.
+    /// </summary>
+    /// <remarks>
+    /// The warehouse the dimensions carry need not exist for this, so the test does not depend on
+    /// the company having a second warehouse.
+    /// </remarks>
+    protected void runInitFromInventLocationKeepsAnotherWarehouse()
+    {
+        InventDim inventDim;
+
+        inventDim.InventLocationId = UnknownWarehouse;
+
+        inventDim.initFromInventLocation(warehouseA);
+
+        this.assertEquals(warehouseA.InventSiteId, inventDim.InventSiteId, 'The dimensions should take the site of the warehouse.');
+        this.assertEquals(UnknownWarehouse, inventDim.InventLocationId, 'The warehouse the dimensions carried was overridden with the one they took the site from.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInitFromInventLocationAndDefaultHonoursFlags</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventDim.initFromInventLocationAndDefault</c> takes the site, the warehouse or both from a
+    /// warehouse, as its caller flags them. Asking for the site alone must give the site alone.
+    /// </summary>
+    /// <remarks>
+    /// Master planning asks for the site alone when an item is planned by site: the dimensions it
+    /// builds for the issue side of a transfer must then not name a warehouse.
+    /// </remarks>
+    protected void runInitFromInventLocationAndDefaultHonoursFlags()
+    {
+        InventDim     siteAsked;
+        InventDim     bothAsked;
+        InventDimParm siteFlag;
+        InventDimParm bothFlags;
+        ItemId        itemId = this.anyItem().ItemId;
+
+        siteFlag.InventSiteIdFlag      = NoYes::Yes;
+        bothFlags.InventSiteIdFlag     = NoYes::Yes;
+        bothFlags.InventLocationIdFlag = NoYes::Yes;
+
+        siteAsked.initFromInventLocationAndDefault(warehouseA, itemId, InventDirection::Issue, siteFlag);
+        bothAsked.initFromInventLocationAndDefault(warehouseA, itemId, InventDirection::Issue, bothFlags);
+
+        this.assertEquals(warehouseA.InventSiteId, siteAsked.InventSiteId, 'Asking for the site should give the site of the warehouse.');
+        this.assertEquals('', siteAsked.InventLocationId, 'Asking for the site alone gave the warehouse as well.');
+        this.assertEquals(warehouseA.InventSiteId, bothAsked.InventSiteId, 'Asking for both should give the site of the warehouse.');
+        this.assertEquals(warehouseA.InventLocationId, bothAsked.InventLocationId, 'Asking for both should give the warehouse.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInventDimWarehouseModifiedKeepsWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventDim</c> has a handler on the modified field value event. Outside a form, changing the
+    /// warehouse must leave the warehouse that was entered and give the dimensions its site.
+    /// </summary>
+    protected void runInventDimWarehouseModifiedKeepsWarehouse()
+    {
+        InventDim inventDim;
+
+        inventDim.InventLocationId = warehouseA.InventLocationId;
+
+        inventDim.modifiedField(fieldNum(InventDim, InventLocationId));
+
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'The warehouse that was entered must not be overridden.');
+        this.assertEquals(warehouseA.InventSiteId, inventDim.InventSiteId, 'The dimensions should take the site of the warehouse that was entered.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runInventDimSiteModifiedKeepsWarehouseOfTheSite</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Outside a form, changing the site to the site of the warehouse leaves the warehouse alone.
+    /// </summary>
+    protected void runInventDimSiteModifiedKeepsWarehouseOfTheSite()
+    {
+        InventDim inventDim = this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId);
+
+        inventDim.modifiedField(fieldNum(InventDim, InventSiteId));
+
+        this.assertEquals(warehouseA.InventLocationId, inventDim.InventLocationId, 'A warehouse that belongs to the site must not be overridden.');
+        this.assertEquals(warehouseA.InventSiteId, inventDim.InventSiteId, 'The site that was entered must not be overridden.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runItemLinkedDefaultDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventTable.inventDimLinkedDefaultDimension</c> is wrapped: the dimensions an item offers
+    /// for a set of inventory dimensions follow the warehouse.
+    /// </summary>
+    /// <remarks>
+    /// The negative side is shown by difference: without the link, the item must offer the same
+    /// dimensions with and without a warehouse.
+    /// </remarks>
+    protected void runItemLinkedDefaultDimension()
+    {
+        InventTable inventTable;
+
+        // An item with no dimensions of its own, so the outcome depends on the warehouse alone.
+        inventTable.ItemId = 'AAX#ITEM';
+
+        DimensionDefault withWarehouse    = inventTable.inventDimLinkedDefaultDimension(this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId));
+        DimensionDefault withoutWarehouse = inventTable.inventDimLinkedDefaultDimension(this.inventDimFor(warehouseA.InventSiteId, ''));
+
+        this.assertOutcome(warehouseA, withoutWarehouse, withWarehouse, 'The dimensions the item offers');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runItemLinkedDefaultDimensionKeepsItemDimensions</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The other dimensions of the item survive in what it offers, with or without the link.
+    /// </summary>
+    protected void runItemLinkedDefaultDimensionKeepsItemDimensions()
+    {
+        InventTable      inventTable;
+        DimensionDefault other = this.otherDimension();
+
+        this.assertTrue(other != 0, 'The company needs a customer with a financial dimension other than the linked one.');
+
+        inventTable.ItemId           = 'AAX#ITEM';
+        inventTable.DefaultDimension = other;
+
+        DimensionDefault offered = inventTable.inventDimLinkedDefaultDimension(this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId));
+
+        this.assertOutcome(warehouseA, other, offered, 'The dimensions the item offers');
+
+        if (overrideExpected)
+        {
+            DimensionAttributeValueSetStorage storage = DimensionAttributeValueSetStorage::find(offered);
+            storage.removeDimensionAttribute(linkAttribute);
+
+            this.assertTrue(
+                this.withoutSiteDimension(storage.save()) == this.withoutSiteDimension(other),
+                'The other dimensions of the item should survive the override.');
+        }
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runTransferJournalToDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// <c>InventJournalTrans.toDimensionDefault</c> is wrapped: the receiving side of a transfer
+    /// journal line follows the warehouse it transfers to.
+    /// </summary>
+    protected void runTransferJournalToDimension()
+    {
+        InventJournalTrans inventJournalTrans;
+        InventJournalTable inventJournalTable;
+        DimensionDefault   before = this.startingDimension();
+
+        inventJournalTrans.JournalType      = InventJournalType::Transfer;
+        inventJournalTrans.DefaultDimension = before;
+
+        DimensionDefault toDimension = inventJournalTrans.toDimensionDefault(
+            inventJournalTable,
+            this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId));
+
+        this.assertOutcome(warehouseA, before, toDimension, 'The receiving side of the transfer journal line');
+        this.assertTrue(inventJournalTrans.DefaultDimension == before, 'The issuing side of the transfer journal line must be left alone.');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runTransferJournalToDimensionWithoutWarehouse</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// A transfer to inventory dimensions with no warehouse has nothing to follow, so the receiving
+    /// side keeps the dimensions of the line whatever the company.
+    /// </summary>
+    protected void runTransferJournalToDimensionWithoutWarehouse()
+    {
+        InventJournalTrans inventJournalTrans;
+        InventJournalTable inventJournalTable;
+        DimensionDefault   before = this.startingDimension();
+
+        inventJournalTrans.JournalType      = InventJournalType::Transfer;
+        inventJournalTrans.DefaultDimension = before;
+
+        DimensionDefault toDimension = inventJournalTrans.toDimensionDefault(
+            inventJournalTable,
+            this.inventDimFor(warehouseA.InventSiteId, ''));
+
+        this.assertDimensionUntouched(before, toDimension, 'The receiving side of a transfer with no warehouse');
+    }
+
+]]></Source>
+			</Method>
+			<Method>
+				<Name>runNonTransferJournalToDimension</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// The wrapper also sees journal lines that are not transfers. Standard gives those the
+    /// dimensions of the line itself.
+    /// </summary>
+    protected void runNonTransferJournalToDimension()
+    {
+        InventJournalTrans inventJournalTrans;
+        InventJournalTable inventJournalTable;
+        DimensionDefault   before = this.startingDimension();
+
+        inventJournalTrans.JournalType      = InventJournalType::Movement;
+        inventJournalTrans.DefaultDimension = before;
+
+        DimensionDefault toDimension = inventJournalTrans.toDimensionDefault(
+            inventJournalTable,
+            this.inventDimFor(warehouseA.InventSiteId, warehouseA.InventLocationId));
+
+        this.assertOutcome(warehouseA, before, toDimension, 'The dimensions reported for a movement journal line');
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

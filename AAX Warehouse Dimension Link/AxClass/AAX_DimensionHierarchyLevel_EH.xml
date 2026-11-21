@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<AxClass xmlns:i="http://www.w3.org/2001/XMLSchema-instance">
+	<Name>AAX_DimensionHierarchyLevel_EH</Name>
+	<SourceCode>
+		<Declaration><![CDATA[
+/// <summary>
+/// Prevents the financial dimension used by the warehouse dimension link from being removed from a
+/// dimension hierarchy while the link is in use.
+/// </summary>
+public class AAX_DimensionHierarchyLevel_EH
+{
+}
+]]></Declaration>
+		<Methods>
+			<Method>
+				<Name>DimensionHierarchyLevelHelper_Post_allowDimensionHierarchyLevelDeletion</Name>
+				<Source><![CDATA[
+    /// <summary>
+    /// Refuses the deletion when the level holds the warehouse linked dimension.
+    /// </summary>
+    /// <param name = "args">The pre/post event arguments.</param>
+    /// <remarks>
+    /// This wraps the helper rather than subscribing to the delete delegates, because subscriber order
+    /// is not guaranteed and a later subscriber could otherwise overwrite the refusal.
+    /// </remarks>
+    [PostHandlerFor(classStr(DimensionHierarchyLevelHelper), staticMethodStr(DimensionHierarchyLevelHelper, allowDimensionHierarchyLevelDeletion))]
+    public static void DimensionHierarchyLevelHelper_Post_allowDimensionHierarchyLevelDeletion(XppPrePostArgs args)
+    {
+        boolean ret = args.getReturnValue();
+
+        if (ret)
+        {
+            DimensionHierarchyLevel dimensionHierarchyLevel = args.getArg(identifierStr(_dimensionHierarchyLevel));
+
+            ret = AAX_InventLocationDimensionCheck::newStandard().allowDimensionHierarchyLevelDeletion(
+                dimensionHierarchyLevel);
+        }
+
+        args.setReturnValue(ret);
+    }
+
+]]></Source>
+			</Method>
+		</Methods>
+	</SourceCode>
+</AxClass>

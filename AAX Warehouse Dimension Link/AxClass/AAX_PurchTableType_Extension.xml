@@ -28,7 +28,7 @@ public final class AAX_PurchTableType_Extension
                 break;
         }
 
-        return next ValidateField(fieldId);
+        return next validateField(fieldId) && ok;
     }
 
 ]]></Source>
