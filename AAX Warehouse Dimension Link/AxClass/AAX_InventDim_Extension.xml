@@ -12,23 +12,24 @@ public final class AAX_InventDim_Extension
 			<Method>
 				<Name>initFromInventDim</Name>
 				<Source><![CDATA[
-    public void initFromInventDim(
-        InventDim   _fromInventDim,
-        List        _dimFields)
+    public void initFromInventDim(InventDim _fromInventDim, List _dimFields)
     {
-        InventParameters    InventParameters = InventParameters::find();
-        
-        FieldId         inventDimFieldId    =   fieldNum(InventDim, InventLocationId); 
-        //fieldName2Id(tableNum(InventDim), InventLocationId);
-
         next initFromInventDim(_fromInventDim, _dimFields);
 
-
-
-        //add inventLocationId (warehouse) to the list
-        if(!InventParameters.AAX_isLocationDimensionLinkInactive())
+        if (!_dimFields || InventParameters::find().AAX_isLocationDimensionLinkInactive())
         {
-            this.(inventDimFieldId) = _fromInventDim.(inventDimFieldId);
+            return;
+        }
+
+        ListEnumerator enumerator = _dimFields.getEnumerator();
+
+        while (enumerator.moveNext())
+        {
+            if (enumerator.current() == fieldNum(InventDim, InventLocationId))
+            {
+                this.InventLocationId = _fromInventDim.InventLocationId;
+                break;
+            }
         }
     }
 
